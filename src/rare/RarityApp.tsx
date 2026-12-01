@@ -1,0 +1,326 @@
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { RARITY_TRAITS, TRAIT_GROUPS, type TraitGroup } from '../data/rarity'
+import { AGE_MAX, HEIGHT_MAX, HEIGHT_MIN, type MaritalStatus } from '../data/population'
+import { track } from '../lib/analytics'
+import { EDUCATION_STEPS, INCOME_STEPS, type MinEducation } from '../lib/filterOptions'
+import { formatCount, formatIncome } from '../lib/format'
+import { computeRarity, EMPTY_PROFILE, formatFeet, formatOneIn, formatRarity, type RarityProfile } from '../lib/rarity'
+import { ShareButton } from '../components/ShareButton'
+
+// "How rare am I": he fills in his own stats, the model counts how many men his age clear every
+// bar he set. Everything here only ever narrows upward, so a man who ticks nothing is told he
+// is everyone. See src/lib/rarity.ts for why that matters.
+
+/** Youngest and oldest the form offers; the model thins out past this. */
+const AGE_FLOOR = 18
+const AGE_CEILING = 70
+
+const EDUCATION_LABELS: Record<MinEducation, string> = {
+  any: 'Rather not say',
+  highSchool: 'High school',
+  someCollege: 'Some college',
+  bachelors: "Bachelor's",
+  graduate: 'Graduate',
+}
+
+const MARITAL_LABELS: { value: MaritalStatus | 'any'; label: string }[] = [
+  { value: 'any', label: 'Rather not say' },
+  { value: 'neverMarried', label: 'Never married' },
+  { value: 'divorcedNoKids', label: 'Divorced' },
+  { value: 'divorcedWithKids', label: 'Divorced, kids' },
+  { value: 'married', label: 'Married' },
+]
+
+export default function RarityApp() {
+  const [profile, setProfile] = useState<RarityProfile>({ ...EMPTY_PROFILE, age: 27 })
+  const result = useMemo(() => computeRarity(profile), [profile])
+  const update = (change: Partial<RarityProfile>) => setProfile((current) => ({ ...current, ...change }))
+
+  const toggleTrait = (id: string) => {
+    setProfile((current) => {
+      const has = current.traits.includes(id)
+      if (!has) track('rarity-trait', { trait: id })
+      return { ...current, traits: has ? current.traits.filter((trait) => trait !== id) : [...current.traits, id] }
+    })
+  }
+
+  const headline = result.claimedNothing
+    ? 'Go on then'
+    : result.aloneInTheCountry
+      ? 'Nobody'
+      : formatCount(Math.max(1, Math.round(result.count)))
+
+  const shareText = result.claimedNothing
+    ? 'How rare am I? Find out where you land among Muslim men in America.'
+    : result.aloneInTheCountry
+      ? `Apparently there is nobody else like me in America. ${result.verdict}.`
+      : `There are about ${formatCount(Math.round(result.count))} Muslim men in America like me. ${result.verdict}.`
+
+  return (
+    <div className="app rare">
+      <header className="header">
+        <h1>
+          How rare <span>am I?</span>
+        </h1>
+        <p>Your stats against every Muslim man in America. Just for fun.</p>
+      </header>
+
+      <main className="layout">
+        <aside className="panel">
+          <Field label="Age" value={`${profile.age}`}>
+            <Slider
+              label="Age"
+              min={AGE_FLOOR}
+              max={AGE_CEILING}
+              value={profile.age}
+              onChange={(age) => update({ age })}
+            />
+          </Field>
+
+          <Field
+            label="Height"
+            value={profile.height === null ? 'Rather not say' : formatFeet(profile.height)}
+          >
+            <Slider
+              label="Height"
+              min={HEIGHT_MIN - 1}
+              max={HEIGHT_MAX}
+              value={profile.height ?? HEIGHT_MIN - 1}
+              format={(inches) => (inches < HEIGHT_MIN ? 'Rather not say' : formatFeet(inches))}
+              onChange={(inches) => update({ height: inches < HEIGHT_MIN ? null : inches })}
+            />
+          </Field>
+
+          <Field label="Education" value={EDUCATION_LABELS[profile.minEducation]}>
+            <Steps
+              label="Education"
+              steps={EDUCATION_STEPS}
+              value={profile.minEducation}
+              format={(level) => EDUCATION_LABELS[level]}
+              onChange={(minEducation) => update({ minEducation })}
+            />
+          </Field>
+
+          <Field label="Income" value={profile.income === 0 ? 'Rather not say' : formatIncome(profile.income)}>
+            <Steps
+              label="Income"
+              steps={INCOME_STEPS}
+              value={profile.income}
+              format={(income) => (income === 0 ? 'Rather not say' : formatIncome(income))}
+              onChange={(income) => update({ income })}
+            />
+          </Field>
+
+          <Field label="Status">
+            <div className="chips">
+              {MARITAL_LABELS.map((option) => {
+                const active = (profile.marital ?? 'any') === option.value
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={active}
+                    className={active ? 'chip is-active' : 'chip'}
+                    onClick={() => update({ marital: option.value === 'any' ? null : (option.value as MaritalStatus) })}
+                  >
+                    {option.label}
+                  </button>
+                )
+              })}
+            </div>
+          </Field>
+
+          <p className="hint">Age and status pick who you're measured against. They don't make you rare.</p>
+
+          <Field label="Practice">
+            <div className="toggles">
+              <Toggle
+                label="Pray all five daily"
+                checked={profile.praysFiveDaily}
+                onChange={(praysFiveDaily) => update({ praysFiveDaily })}
+              />
+              <Toggle
+                label="At the masjid weekly"
+                checked={profile.mosqueWeekly}
+                onChange={(mosqueWeekly) => update({ mosqueWeekly })}
+              />
+            </div>
+          </Field>
+
+          {TRAIT_GROUPS.map((group) => (
+            <Field key={group.id} label={group.label}>
+              <TraitChips group={group.id} chosen={profile.traits} onToggle={toggleTrait} />
+            </Field>
+          ))}
+
+          <button
+            type="button"
+            className="reset"
+            onClick={() => {
+              track('rarity-reset')
+              setProfile({ ...EMPTY_PROFILE, age: profile.age })
+            }}
+          >
+            Start over
+          </button>
+        </aside>
+
+        <section className="results" aria-live="polite">
+          <div className="count">{headline}</div>
+          <div className="count-caption">
+            {result.claimedNothing ? (
+              <>Tell it something about yourself</>
+            ) : result.aloneInTheCountry ? (
+              <>fewer than one man left standing</>
+            ) : (
+              <>
+                Muslim men in America like you ·{' '}
+                <strong>{formatOneIn(result.share)}</strong> men your age
+              </>
+            )}
+          </div>
+
+          <div className="verdict">{result.verdict}</div>
+
+          {!result.claimedNothing && (
+            <p className="rarity-line">
+              Rarer than <strong>{formatRarity(result.rarerThan)}</strong> of Muslim men your age
+            </p>
+          )}
+
+          <div className="result-actions">
+            <ShareButton text={shareText} placement="rarity" nudgeKey={Math.round(result.count)} />
+          </div>
+
+          {result.steps.length > 0 && (
+            <ol className="working">
+              <li>
+                <span>Muslim men your age</span>
+                <strong>{formatCount(result.peers)}</strong>
+              </li>
+              {result.steps.map((step) => (
+                <li key={step.label}>
+                  <span>{step.label}</span>
+                  <strong>{step.count >= 1 ? formatCount(Math.round(step.count)) : step.count.toFixed(2)}</strong>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      </main>
+
+      <footer className="footer">
+        <a className="learn-more" href="/">
+          Try the marriage calculator
+        </a>
+        <span>
+          Counts come from the same model behind Naseeb Odds. Estimates, for fun, and not about any real person.
+        </span>
+      </footer>
+    </div>
+  )
+}
+
+function TraitChips({ group, chosen, onToggle }: { group: TraitGroup; chosen: string[]; onToggle: (id: string) => void }) {
+  return (
+    <div className="chips">
+      {RARITY_TRAITS.filter((trait) => trait.group === group).map((trait) => {
+        const active = chosen.includes(trait.id)
+        return (
+          <button
+            key={trait.id}
+            type="button"
+            aria-pressed={active}
+            className={active ? 'chip is-active' : 'chip'}
+            onClick={() => onToggle(trait.id)}
+          >
+            {trait.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function Field({ label, value, children }: { label: string; value?: string; children: ReactNode }) {
+  return (
+    <div className="field">
+      {value === undefined ? (
+        <div className="field-label">{label}</div>
+      ) : (
+        <div className="field-head">
+          <div className="field-label">{label}</div>
+          <span className="field-value">{value}</span>
+        </div>
+      )}
+      {children}
+    </div>
+  )
+}
+
+interface SliderProps {
+  label: string
+  min: number
+  max: number
+  value: number
+  format?: (value: number) => string
+  onChange: (value: number) => void
+}
+
+function Slider({ label, min, max, value, format = String, onChange }: SliderProps) {
+  const percent = `${((value - min) / (max - min)) * 100}%`
+  return (
+    <div className="range" style={{ '--lo': '0%', '--hi': percent } as CSSProperties}>
+      <div className="range-track" />
+      <div className="range-fill" />
+      <input
+        type="range"
+        min={min}
+        max={max}
+        value={value}
+        aria-label={label}
+        aria-valuetext={format(value)}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+    </div>
+  )
+}
+
+interface StepsProps<T> {
+  label: string
+  steps: T[]
+  value: T
+  format: (value: T) => string
+  onChange: (value: T) => void
+}
+
+function Steps<T>({ label, steps, value, format, onChange }: StepsProps<T>) {
+  const index = Math.max(0, steps.indexOf(value))
+  const percent = `${(index / (steps.length - 1)) * 100}%`
+  return (
+    <div className="range" style={{ '--lo': '0%', '--hi': percent } as CSSProperties}>
+      <div className="range-track" />
+      <div className="range-fill" />
+      <input
+        type="range"
+        min={0}
+        max={steps.length - 1}
+        value={index}
+        aria-label={label}
+        aria-valuetext={format(value)}
+        onChange={(event) => onChange(steps[Number(event.target.value)])}
+      />
+    </div>
+  )
+}
+
+function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <label className="toggle">
+      <span>{label}</span>
+      <input type="checkbox" role="switch" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+    </label>
+  )
+}
+
+export { AGE_CEILING, AGE_FLOOR, AGE_MAX }

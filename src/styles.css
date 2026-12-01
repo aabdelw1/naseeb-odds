@@ -394,6 +394,61 @@ body {
   color: var(--muted);
 }
 
+/* "How rare am I" at /how-rare-am-i/: the verdict, and the working underneath it. */
+.rare .count {
+  color: var(--gold);
+}
+
+.verdict {
+  margin-top: 14px;
+  padding: 7px 18px;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  background: var(--panel);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.rarity-line {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.rarity-line strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.working {
+  width: 100%;
+  max-width: 420px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  font-size: 0.86rem;
+}
+
+.working li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--panel-border);
+  color: var(--muted);
+}
+
+.working li:first-child {
+  color: var(--text);
+}
+
+.working strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
 /* The one-time question on landing. Closing it answers it: don't ask again. */
 .ask {
   margin: auto;
