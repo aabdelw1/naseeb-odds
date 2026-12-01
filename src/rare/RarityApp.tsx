@@ -4,7 +4,16 @@ import { AGE_MAX, HEIGHT_MAX, HEIGHT_MIN, type MaritalStatus } from '../data/pop
 import { track } from '../lib/analytics'
 import { EDUCATION_STEPS, INCOME_STEPS, type MinEducation } from '../lib/filterOptions'
 import { formatCount, formatIncome } from '../lib/format'
-import { computeRarity, EMPTY_PROFILE, formatFeet, formatOneIn, formatRarity, type RarityProfile } from '../lib/rarity'
+import {
+  computeRarity,
+  EMPTY_PROFILE,
+  formatFeet,
+  formatOneIn,
+  formatRarity,
+  type CompareWith,
+  type RarityProfile,
+} from '../lib/rarity'
+import { useTweenedNumber } from '../lib/useTweenedNumber'
 import { ShareButton } from '../components/ShareButton'
 
 // "How rare am I": he fills in his own stats, the model counts how many men his age clear every
@@ -34,6 +43,8 @@ const MARITAL_LABELS: { value: MaritalStatus | 'any'; label: string }[] = [
 export default function RarityApp() {
   const [profile, setProfile] = useState<RarityProfile>({ ...EMPTY_PROFILE, age: 27 })
   const result = useMemo(() => computeRarity(profile), [profile])
+  // Count the pool down rather than snapping to it, the way the calculator does.
+  const tweened = useTweenedNumber(result.count)
   const update = (change: Partial<RarityProfile>) => setProfile((current) => ({ ...current, ...change }))
 
   const toggleTrait = (id: string) => {
@@ -44,11 +55,13 @@ export default function RarityApp() {
     })
   }
 
+  const peerLabel = profile.compareWith === 'age' ? 'Muslim men your age' : 'Muslim men in America'
+
   const headline = result.claimedNothing
     ? 'Go on then'
-    : result.aloneInTheCountry
+    : tweened < 1
       ? 'Nobody'
-      : formatCount(Math.max(1, Math.round(result.count)))
+      : formatCount(Math.round(tweened))
 
   const shareText = result.claimedNothing
     ? 'How rare am I? Find out where you land among Muslim men in America.'
@@ -174,8 +187,7 @@ export default function RarityApp() {
               <>fewer than one man left standing</>
             ) : (
               <>
-                Muslim men in America like you ·{' '}
-                <strong>{formatOneIn(result.share)}</strong> men your age
+                Muslim men in America like you · <strong>{formatOneIn(result.share)}</strong>
               </>
             )}
           </div>
@@ -184,9 +196,27 @@ export default function RarityApp() {
 
           {!result.claimedNothing && (
             <p className="rarity-line">
-              Rarer than <strong>{formatRarity(result.rarerThan)}</strong> of Muslim men your age
+              Rarer than <strong>{formatRarity(result.rarerThan)}</strong> of {peerLabel}
             </p>
           )}
+
+          <div className="compare" role="radiogroup" aria-label="Who to compare with">
+            {([
+              ['all', 'All brothers'],
+              ['age', 'My age'],
+            ] as [CompareWith, string][]).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={profile.compareWith === value}
+                className={profile.compareWith === value ? 'is-active' : undefined}
+                onClick={() => update({ compareWith: value })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
 
           <div className="result-actions">
             <ShareButton text={shareText} placement="rarity" nudgeKey={Math.round(result.count)} />
@@ -195,15 +225,22 @@ export default function RarityApp() {
           {result.steps.length > 0 && (
             <ol className="working">
               <li>
-                <span>Muslim men your age</span>
+                <span>{profile.compareWith === 'age' ? 'Muslim men your age' : 'Muslim men in America'}</span>
                 <strong>{formatCount(result.peers)}</strong>
               </li>
-              {result.steps.map((step) => (
-                <li key={step.label}>
-                  <span>{step.label}</span>
-                  <strong>{step.count >= 1 ? formatCount(Math.round(step.count)) : step.count.toFixed(2)}</strong>
-                </li>
-              ))}
+              {result.steps.map((step, index) => {
+                const before = index === 0 ? result.peers : result.steps[index - 1].count
+                const kept = before > 0 ? step.count / before : 0
+                return (
+                  <li key={step.label}>
+                    <span>{step.label}</span>
+                    {/* The share kept, so it's clear each step is judged on the men still
+                        standing rather than on everyone. */}
+                    <em>{kept >= 0.995 ? 'most men' : `${(kept * 100).toFixed(kept < 0.1 ? 1 : 0)}%`}</em>
+                    <strong>{step.count >= 1 ? formatCount(Math.round(step.count)) : step.count.toFixed(2)}</strong>
+                  </li>
+                )
+              })}
             </ol>
           )}
         </section>
