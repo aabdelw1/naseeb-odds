@@ -1,0 +1,412 @@
+// Traits for "How rare am I", beyond the ones the population model already carries.
+//
+// THESE RATES ARE ESTIMATES. A few have real anchors, named below; the rest are reasoned
+// guesses about American Muslim men, because nobody surveys how many brothers can bench 225 or
+// have finished a hifz. They are good enough for a joke calculator and nothing else. The page
+// keeps a straight face about it; the FAQ and README say so plainly.
+//
+// Every rate is the share of ADULT MUSLIM MEN in the US with the trait. Three things stop the
+// numbers going silly when traits are stacked:
+//
+//   clusters      Traits that are nearly the same thing. Squatting 315 and benching 225 are one
+//                 fact about a man, not two, so the second costs him almost nothing.
+//   byAge         Owning a home at 24 is rare; at 50 it is ordinary. Same trait, different odds.
+//   givenIncome   A man already earning $250k owning a home is expected, not impressive.
+
+export type TraitGroup = 'deen' | 'body' | 'money' | 'life'
+
+export interface RarityTrait {
+  id: string
+  label: string
+  group: TraitGroup
+  /** Share of adult Muslim men, 0 to 1, before any condition below applies. */
+  rate: number
+  /** Traits that are nearly the same fact; the last matching entry wins. */
+  cluster?: string
+  /** Rate by age: the last entry whose `from` he has reached wins. */
+  byAge?: { from: number; rate: number }[]
+  /** Rate once he already earns this much; the highest threshold he clears wins. */
+  givenIncome?: { atLeast: number; rate: number }[]
+  /** Traits this one makes redundant, so they aren't counted twice. */
+  implies?: string[]
+  /** True when nothing else here predicts it, so it multiplies in flat. */
+  independent?: boolean
+  /** Where the number comes from, and how much of a guess it is. */
+  basis: string
+}
+
+/** How strongly the traits inside one cluster overlap, from 0 (unrelated) to 1. */
+export const CLUSTER_CORRELATION: Record<string, number> = {
+  lifting: 0.88, // benching, squatting and deadlifting are one fact about a man
+  physique: 0.7, // training often and being lean
+  athletic: 0.5, // running and having played a sport
+  hifz: 0.75, // memorisation and the Arabic behind it
+  scholarship: 0.6, // seminary, teaching, volunteering at the masjid
+  wealth: 0.6, // owning a home, no debt, owning the car
+  reading: 0.65, // reading books and reading daily
+  languages: 0.6,
+}
+
+/** Overlap between traits in the same group that aren't in the same cluster. */
+export const GROUP_CORRELATION = 0.3
+
+/**
+ * How much likelier a deen trait is for a man who already prays all five. Assumed: Pew shows
+ * practice travels together, but not by how much for things like hifz.
+ */
+export const PRACTISING_LIFT = 1.8
+
+export const RARITY_TRAITS: RarityTrait[] = [
+  // ----- Deen. Anchored on Pew 2017: 39% of Muslim men pray all five daily, 48% attend weekly.
+  {
+    id: 'praysFajr',
+    label: 'Prays Fajr',
+    group: 'deen',
+    rate: 0.55,
+    basis: 'Estimated. Wider than praying all five (39% of men, Pew 2017): many who miss a prayer still make Fajr.',
+  },
+  {
+    id: 'readsQuranDaily',
+    label: 'Reads Quran daily',
+    group: 'deen',
+    rate: 0.2,
+    cluster: 'scholarship',
+    basis: 'Estimated. Pew finds a minority read scripture daily.',
+  },
+  {
+    id: 'volunteers',
+    label: 'Volunteers regularly',
+    group: 'deen',
+    rate: 0.22,
+    cluster: 'scholarship',
+    basis: 'Estimated. ISPU finds American Muslims volunteer at about the national rate; this counts the regulars.',
+  },
+  {
+    id: 'arabicFluent',
+    label: 'Fluent in Arabic',
+    group: 'deen',
+    rate: 0.18,
+    cluster: 'hifz',
+    basis: 'Estimated. Arabs are about 23% of US Muslims, not all fluent, plus non-Arabs who learned it properly.',
+  },
+  {
+    id: 'hajj',
+    label: 'Been for Hajj',
+    group: 'deen',
+    rate: 0.15,
+    byAge: [
+      { from: 18, rate: 0.05 },
+      { from: 30, rate: 0.12 },
+      { from: 45, rate: 0.26 },
+      { from: 60, rate: 0.4 },
+    ],
+    basis: 'Estimated from the US Hajj quota (roughly 20,000 places a year) over a lifetime; older men have had more chances.',
+  },
+  {
+    id: 'islamicCourse',
+    label: 'Finished a seminary or Islamic course',
+    group: 'deen',
+    rate: 0.12,
+    cluster: 'scholarship',
+    basis: 'Estimated from the reach of weekend institutes and full-time seminaries.',
+  },
+  {
+    id: 'tenJuz',
+    label: 'Memorized 10+ juz',
+    group: 'deen',
+    rate: 0.06,
+    cluster: 'hifz',
+    basis: 'Estimated. No survey counts partial hifz.',
+  },
+  {
+    id: 'hafiz',
+    label: 'Hafiz: the whole Quran',
+    group: 'deen',
+    rate: 0.02,
+    cluster: 'hifz',
+    implies: ['tenJuz'],
+    basis: 'Estimated. Hifz programs have grown, but completion stays rare.',
+  },
+
+  // ----- Body. CDC NHIS: about 35% of US men do muscle-strengthening twice a week or more.
+  // Published figures for single lifts are hopeless, from 1% of all men to 39% of app users, so
+  // these chain the CDC rate with a guess at the share of trainers who hit each number.
+  {
+    id: 'playedSport',
+    label: 'Played a sport',
+    group: 'body',
+    rate: 0.45,
+    cluster: 'athletic',
+    basis: 'Estimated. School or club level, at some point.',
+  },
+  {
+    id: 'trains4x',
+    label: 'Trains 4+ days a week',
+    group: 'body',
+    rate: 0.15,
+    cluster: 'physique',
+    basis: 'Estimated from CDC: 35% of men train twice a week, far fewer at four.',
+  },
+  {
+    id: 'sub7Mile',
+    label: 'Runs a sub-7-minute mile',
+    group: 'body',
+    rate: 0.15,
+    cluster: 'athletic',
+    byAge: [
+      { from: 18, rate: 0.2 },
+      { from: 35, rate: 0.12 },
+      { from: 50, rate: 0.06 },
+    ],
+    basis: 'Estimated, and harder with age.',
+  },
+  {
+    id: 'lean',
+    label: 'Visibly lean (abs)',
+    group: 'body',
+    rate: 0.12,
+    cluster: 'physique',
+    byAge: [
+      { from: 18, rate: 0.16 },
+      { from: 35, rate: 0.09 },
+      { from: 50, rate: 0.05 },
+    ],
+    basis: 'Estimated, and harder with age.',
+  },
+  {
+    id: 'bench225',
+    label: 'Benches 225',
+    group: 'body',
+    rate: 0.05,
+    cluster: 'lifting',
+    basis: 'Estimated: the CDC training rate times a guess at the share who get there. Published figures run from 1% to 39%, all self-selected.',
+  },
+  {
+    id: 'squat315',
+    label: 'Squats 315',
+    group: 'body',
+    rate: 0.035,
+    cluster: 'lifting',
+    basis: 'Estimated, as for the bench.',
+  },
+  {
+    id: 'deadlift405',
+    label: 'Deadlifts 405',
+    group: 'body',
+    rate: 0.03,
+    cluster: 'lifting',
+    basis: 'Estimated, as for the bench.',
+  },
+  {
+    id: 'fullHair',
+    label: 'Still has all his hair',
+    group: 'body',
+    rate: 0.55,
+    independent: true,
+    byAge: [
+      { from: 18, rate: 0.88 },
+      { from: 30, rate: 0.62 },
+      { from: 40, rate: 0.42 },
+      { from: 50, rate: 0.28 },
+    ],
+    basis: 'Estimated from the usual pattern of male hair loss by decade. Nothing else here predicts it.',
+  },
+
+  // ----- Money and career.
+  {
+    id: 'ownPlace',
+    label: 'Has his own place',
+    group: 'money',
+    rate: 0.55,
+    cluster: 'wealth',
+    byAge: [
+      { from: 18, rate: 0.15 },
+      { from: 25, rate: 0.52 },
+      { from: 30, rate: 0.78 },
+      { from: 40, rate: 0.88 },
+    ],
+    basis: 'Estimated. Not living with parents, which is mostly a question of age.',
+  },
+  {
+    id: 'ownsCar',
+    label: 'Owns his car outright',
+    group: 'money',
+    rate: 0.35,
+    cluster: 'wealth',
+    byAge: [
+      { from: 18, rate: 0.2 },
+      { from: 30, rate: 0.38 },
+      { from: 45, rate: 0.5 },
+    ],
+    basis: 'Estimated.',
+  },
+  {
+    id: 'debtFree',
+    label: 'No debt at all',
+    group: 'money',
+    rate: 0.35,
+    cluster: 'wealth',
+    byAge: [
+      { from: 18, rate: 0.24 },
+      { from: 30, rate: 0.33 },
+      { from: 45, rate: 0.48 },
+    ],
+    givenIncome: [{ atLeast: 150_000, rate: 0.5 }],
+    basis: 'Estimated. No student loans, no car note, nothing on a card.',
+  },
+  {
+    id: 'ownsHome',
+    label: 'Owns his home',
+    group: 'money',
+    rate: 0.4,
+    cluster: 'wealth',
+    implies: ['ownPlace'],
+    byAge: [
+      { from: 18, rate: 0.04 },
+      { from: 25, rate: 0.16 },
+      { from: 30, rate: 0.37 },
+      { from: 40, rate: 0.58 },
+      { from: 55, rate: 0.7 },
+    ],
+    givenIncome: [
+      { atLeast: 150_000, rate: 0.66 },
+      { atLeast: 250_000, rate: 0.78 },
+    ],
+    basis: 'Estimated from US homeownership (about 65% of households, far lower under 35) for a young population. A high earner owning a home is expected, not remarkable.',
+  },
+  {
+    id: 'ownsBusiness',
+    label: 'Runs his own business',
+    group: 'money',
+    rate: 0.12,
+    byAge: [
+      { from: 18, rate: 0.06 },
+      { from: 30, rate: 0.13 },
+      { from: 45, rate: 0.18 },
+    ],
+    basis: 'Estimated.',
+  },
+  {
+    id: 'prestigeJob',
+    label: 'Doctor, lawyer or big-tech engineer',
+    group: 'money',
+    rate: 0.1,
+    givenIncome: [
+      { atLeast: 150_000, rate: 0.4 },
+      { atLeast: 250_000, rate: 0.55 },
+    ],
+    basis: 'Estimated. American Muslims are over-represented in medicine and engineering; at high incomes it is likelier still.',
+  },
+  {
+    id: 'sixFiguresBefore30',
+    label: 'Six figures before 30',
+    group: 'money',
+    rate: 0.06,
+    givenIncome: [
+      { atLeast: 100_000, rate: 0.45 },
+      { atLeast: 250_000, rate: 0.7 },
+    ],
+    basis: 'Estimated from the model: about 12% of Muslim adults earn $100k+, and far fewer that early. Already earning it makes it likely.',
+  },
+
+  // ----- Life. The immigrant-heavy population makes a second language ordinary, not rare.
+  {
+    id: 'twoLanguages',
+    label: 'Speaks 2+ languages',
+    group: 'life',
+    rate: 0.7,
+    cluster: 'languages',
+    basis: 'Estimated. Most US Muslim adults are immigrants or their children.',
+  },
+  {
+    id: 'threeLanguages',
+    label: 'Speaks 3+ languages',
+    group: 'life',
+    rate: 0.25,
+    cluster: 'languages',
+    implies: ['twoLanguages'],
+    basis: 'Estimated.',
+  },
+  {
+    id: 'readsBooks',
+    label: 'Reads 12+ books a year',
+    group: 'life',
+    rate: 0.25,
+    cluster: 'reading',
+    basis: 'Estimated. Gallup has the American average falling to about a dozen books a year, with a median of five, so a dozen puts him in the upper quarter.',
+  },
+  {
+    id: 'readsDaily',
+    label: 'Reads every day',
+    group: 'life',
+    rate: 0.15,
+    cluster: 'reading',
+    basis: 'Estimated, and falling: reading time has dropped steadily in the American Time Use Survey.',
+  },
+  {
+    id: 'cooks',
+    label: 'Actually cooks',
+    group: 'life',
+    rate: 0.35,
+    basis: 'Estimated. Real meals, not eggs.',
+  },
+  {
+    id: 'instrument',
+    label: 'Plays an instrument',
+    group: 'life',
+    rate: 0.15,
+    basis: 'Estimated.',
+  },
+  {
+    id: 'tenCountries',
+    label: 'Been to 10+ countries',
+    group: 'life',
+    rate: 0.15,
+    byAge: [
+      { from: 18, rate: 0.08 },
+      { from: 30, rate: 0.16 },
+      { from: 45, rate: 0.22 },
+    ],
+    givenIncome: [{ atLeast: 150_000, rate: 0.35 }],
+    basis: 'Estimated. Travel takes money and years.',
+  },
+  {
+    id: 'noTattoos',
+    label: 'No tattoos',
+    group: 'life',
+    rate: 0.85,
+    independent: true,
+    basis: 'Estimated, and high: about a third of US adults have one, far fewer among Muslims.',
+  },
+]
+
+export const TRAIT_GROUPS: { id: TraitGroup; label: string }[] = [
+  { id: 'deen', label: 'Deen' },
+  { id: 'body', label: 'Body' },
+  { id: 'money', label: 'Money' },
+  { id: 'life', label: 'Life' },
+]
+
+/**
+ * What a result actually amounts to, since the share on its own is directionless: three
+ * perfectly ordinary claims already leave about one man in eight, and calling that rare would
+ * flatter him. The first band he falls under wins.
+ */
+export const VERDICTS: { below: number; label: string }[] = [
+  { below: 0.000_02, label: 'There is nobody else, akhi' },
+  { below: 0.000_5, label: 'Certified unicorn' },
+  { below: 0.005, label: 'Genuinely rare' },
+  { below: 0.03, label: 'Top of the pile' },
+  { below: 0.12, label: 'Above average' },
+  { below: 0.35, label: 'Pretty normal, akhi' },
+  { below: Infinity, label: 'You and everyone else' },
+]
+
+/** The rate for a trait, given how old he is and what he already said he earns. */
+export function traitRate(trait: RarityTrait, age: number, income: number): number {
+  let rate = trait.rate
+  for (const band of trait.byAge ?? []) if (age >= band.from) rate = band.rate
+  // Income only ever makes these likelier, so take whichever is higher rather than replacing.
+  for (const step of trait.givenIncome ?? []) if (income >= step.atLeast) rate = Math.max(rate, step.rate)
+  return rate
+}

@@ -1,0 +1,223 @@
+import {
+  CLUSTER_CORRELATION,
+  GROUP_CORRELATION,
+  PRACTISING_LIFT,
+  RARITY_TRAITS,
+  traitRate,
+  VERDICTS,
+  type RarityTrait,
+} from '../data/rarity'
+import { AGE_MAX, AGE_MIN, HEIGHT_MAX, HEIGHT_MIN, type MaritalStatus } from '../data/population'
+import { countMatching, DEFAULT_FILTERS, type Filters, type MinEducation } from './filters'
+
+// "How rare am I": the same population model, pointed at the man filling in the form instead of
+// at the people he's looking for.
+//
+// Two rules keep the answer meaningful rather than merely unusual.
+//
+// Everything that narrows the pool points the same way: taller, richer, more educated, and
+// traits he either has or doesn't. Tick nothing and he is every man his age, which is the joke
+// working. There are no negative traits, because "lives with his parents, doesn't train" would
+// also leave few men standing, and announcing that as rare would read as a compliment.
+//
+// Things that merely differ set who he is compared against instead of counting towards rarity.
+// Age does, and so does marital status: a divorced brother is measured against other divorced
+// brothers, so the divorce neither helps him nor hurts him.
+//
+// What comes out is the share of his peers who clear every bar he set. That is honest but
+// directionless, since three median claims already leave about one man in eight. The verdict
+// line carries the meaning, so a perfectly ordinary brother is told so.
+
+/** Half-width of the age band he is compared against, in years. */
+export const PEER_AGE_SPAN = 3
+
+export interface RarityProfile {
+  age: number
+  /** Inches; null to leave height out. */
+  height: number | null
+  minEducation: MinEducation
+  /** Annual earnings; 0 leaves income out. */
+  income: number
+  /** Part of the comparison group, never of the rarity itself. Null compares with everyone. */
+  marital: MaritalStatus | null
+  praysFiveDaily: boolean
+  mosqueWeekly: boolean
+  /** Ids from RARITY_TRAITS. */
+  traits: string[]
+}
+
+export interface RarityStep {
+  label: string
+  /** Men left after this step and every step before it. */
+  count: number
+}
+
+export interface RarityResult {
+  /** Men among his peers who clear every bar he set. Can be below 1. */
+  count: number
+  /** His comparison group: men his age, and his marital status if he gave one. */
+  peers: number
+  /** The share of peers who clear every bar, 0 to 1. */
+  share: number
+  /** The complement, for "rarer than 99.9% of brothers your age". */
+  rarerThan: number
+  /** True when he claimed nothing, so the answer is "you and everyone else". */
+  claimedNothing: boolean
+  /** True when the model runs out of men entirely. */
+  aloneInTheCountry: boolean
+  /** What this amounts to, so an ordinary result doesn't read as a compliment. */
+  verdict: string
+  /** How the pool narrowed, in order, for showing the working. */
+  steps: RarityStep[]
+}
+
+export const EMPTY_PROFILE: RarityProfile = {
+  age: 27,
+  height: null,
+  minEducation: 'any',
+  income: 0,
+  marital: null,
+  praysFiveDaily: false,
+  mosqueWeekly: false,
+  traits: [],
+}
+
+const TRAITS_BY_ID = new Map(RARITY_TRAITS.map((trait) => [trait.id, trait]))
+
+export function computeRarity(profile: RarityProfile): RarityResult {
+  const age = clamp(Math.round(profile.age), AGE_MIN, AGE_MAX)
+  // The comparison group: his age, and his marital status when he gave one. Neither makes him
+  // rare, they just decide who "men like you" means.
+  const peerFilters: Filters = {
+    ...DEFAULT_FILTERS,
+    sex: 'male',
+    ageMin: Math.max(AGE_MIN, age - PEER_AGE_SPAN),
+    ageMax: Math.min(AGE_MAX, age + PEER_AGE_SPAN),
+    ...(profile.marital ? { marital: [profile.marital] } : {}),
+  }
+  const peers = countMatching(peerFilters)
+
+  const steps: RarityStep[] = []
+  let filters = peerFilters
+  const narrow = (label: string, change: Partial<Filters>) => {
+    filters = { ...filters, ...change }
+    steps.push({ label, count: countMatching(filters) })
+  }
+
+  // Only ever upward: each of these means "at least this", so a modest answer barely narrows.
+  if (profile.height !== null && profile.height > HEIGHT_MIN) {
+    narrow(`${formatFeet(profile.height)} or taller`, { heightMin: clamp(profile.height, HEIGHT_MIN, HEIGHT_MAX) })
+  }
+  if (profile.minEducation !== 'any') {
+    narrow(educationLabel(profile.minEducation), { minEducation: profile.minEducation })
+  }
+  if (profile.income > 0) narrow(`Earns $${Math.round(profile.income / 1000)}k+`, { minIncome: profile.income })
+  if (profile.praysFiveDaily) narrow('Prays all five daily', { praysFiveDaily: true })
+  if (profile.mosqueWeekly) narrow('At the masjid weekly', { mosqueWeekly: true })
+
+  let count = steps.length > 0 ? steps[steps.length - 1].count : peers
+  for (const { label, factor } of traitFactors(profile, age)) {
+    count *= factor
+    steps.push({ label, count })
+  }
+
+  const share = peers === 0 ? 0 : count / peers
+  const claimedNothing = steps.length === 0
+  return {
+    count,
+    peers,
+    share,
+    rarerThan: Math.max(0, 1 - share),
+    claimedNothing,
+    aloneInTheCountry: count < 1,
+    verdict: verdictFor(share, claimedNothing),
+    steps,
+  }
+}
+
+/**
+ * What each chosen trait costs him, in order, so the page can show the pool shrinking trait by
+ * trait. Traits that are nearly the same fact barely cost anything the second time: a man who
+ * squats 315 almost certainly benches 225. Traits sharing a group overlap mildly, and traits
+ * marked independent, like keeping his hair, multiply in flat.
+ */
+function traitFactors(profile: RarityProfile, age: number): { label: string; factor: number }[] {
+  const running = new Map<string, number>()
+  return countedTraits(profile).map((trait) => {
+    // Practice travels together, so a man who prays all five is likelier to have the rest.
+    const lift = trait.group === 'deen' && profile.praysFiveDaily ? PRACTISING_LIFT : 1
+    const rate = Math.min(0.98, traitRate(trait, age, profile.income) * lift)
+    if (trait.independent) return { label: trait.label, factor: rate }
+
+    // Fold into the tightest pool it belongs to: its cluster if it has one, else its group.
+    const key = trait.cluster ?? `group:${trait.group}`
+    const correlation = trait.cluster ? (CLUSTER_CORRELATION[trait.cluster] ?? GROUP_CORRELATION) : GROUP_CORRELATION
+    const before = running.get(key)
+    const after = before === undefined ? rate : overlap(before, rate, correlation)
+    running.set(key, after)
+    // A cluster also sits inside its group, so a second cluster in the same group still overlaps.
+    const groupKey = `group:${trait.group}`
+    if (trait.cluster) {
+      const groupBefore = running.get(groupKey)
+      running.set(groupKey, groupBefore === undefined ? after : overlap(groupBefore, rate, GROUP_CORRELATION))
+    }
+    return { label: trait.label, factor: before === undefined ? after : after / before }
+  })
+}
+
+/** The chosen traits, in listed order, dropping any a stronger pick already covers. */
+function countedTraits(profile: RarityProfile): RarityTrait[] {
+  const chosen = profile.traits
+    .map((id) => TRAITS_BY_ID.get(id))
+    .filter((trait): trait is RarityTrait => trait !== undefined)
+  // A hafiz needn't also be counted for ten juz.
+  const covered = new Set(chosen.flatMap((trait) => trait.implies ?? []))
+  return chosen.filter((trait) => !covered.has(trait.id))
+}
+
+/** Two rates combined part way between independent and as overlapping as the rates allow. */
+function overlap(a: number, b: number, correlation: number): number {
+  const independent = a * b
+  return independent + correlation * (Math.min(a, b) - independent)
+}
+
+function verdictFor(share: number, claimedNothing: boolean): string {
+  if (claimedNothing) return VERDICTS[VERDICTS.length - 1].label
+  return VERDICTS.find((verdict) => share < verdict.below)?.label ?? VERDICTS[VERDICTS.length - 1].label
+}
+
+/** A rarity as a percentage, with just enough decimals to stay short of 100%. */
+export function formatRarity(share: number): string {
+  const percent = share * 100
+  for (let decimals = 1; decimals <= 4; decimals++) {
+    const rounded = percent.toFixed(decimals)
+    if (Number(rounded) < 100) return `${rounded}%`
+  }
+  return '99.9999%'
+}
+
+/** The share clearing every bar, as "1 in N", which reads better than a row of zeros. */
+export function formatOneIn(share: number): string {
+  if (share <= 0) return 'fewer than 1 in a million'
+  const one = Math.round(1 / share)
+  return `1 in ${one.toLocaleString('en-US')}`
+}
+
+function educationLabel(level: MinEducation): string {
+  const labels: Record<MinEducation, string> = {
+    any: 'Any education',
+    highSchool: 'Finished high school',
+    someCollege: 'Some college',
+    bachelors: "Bachelor's degree",
+    graduate: 'Graduate degree',
+  }
+  return labels[level]
+}
+
+export function formatFeet(inches: number): string {
+  return `${Math.floor(inches / 12)}'${inches % 12}"`
+}
+
+function clamp(value: number, low: number, high: number): number {
+  return Math.min(high, Math.max(low, value))
+}
