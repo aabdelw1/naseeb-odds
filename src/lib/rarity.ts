@@ -158,7 +158,7 @@ function traitFactors(profile: RarityProfile, age: number): { label: string; fac
   return countedTraits(profile).map((trait) => {
     // Practice travels together, so a man who prays all five is likelier to have the rest.
     const lift = trait.group === 'deen' && profile.praysFiveDaily ? PRACTISING_LIFT : 1
-    const rate = Math.min(0.98, traitRate(trait, age, profile.income) * lift)
+    const rate = Math.min(0.98, traitRate(trait, age, profile.income, profile.minEducation) * lift)
     // Something most men already have says nothing about him, so it costs nothing and is kept
     // out of the running pools as well.
     if (rate >= TABLE_STAKES_RATE) return { label: trait.label, factor: 1 }

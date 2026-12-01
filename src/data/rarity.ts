@@ -12,6 +12,9 @@
 //                 fact about a man, not two, so the second costs him almost nothing.
 //   byAge         Owning a home at 24 is rare; at 50 it is ordinary. Same trait, different odds.
 //   givenIncome   A man already earning $250k owning a home is expected, not impressive.
+//   givenEducation  Likewise for school: most men earning a doctor's wage are the doctors.
+
+import { EDUCATION_STEPS, type MinEducation } from '../lib/filterOptions'
 
 export type TraitGroup = 'deen' | 'body' | 'money' | 'life'
 
@@ -27,6 +30,8 @@ export interface RarityTrait {
   byAge?: { from: number; rate: number }[]
   /** Rate once he already earns this much; the highest threshold he clears wins. */
   givenIncome?: { atLeast: number; rate: number }[]
+  /** Rate once he already has this much education; the highest he clears wins. */
+  givenEducation?: { atLeast: MinEducation; rate: number }[]
   /** Traits this one makes redundant, so they aren't counted twice. */
   implies?: string[]
   /** True when nothing else here predicts it, so it multiplies in flat. */
@@ -300,10 +305,15 @@ export const RARITY_TRAITS: RarityTrait[] = [
     group: 'money',
     rate: 0.1,
     givenIncome: [
-      { atLeast: 150_000, rate: 0.4 },
-      { atLeast: 250_000, rate: 0.55 },
+      { atLeast: 100_000, rate: 0.4 },
+      { atLeast: 150_000, rate: 0.55 },
+      { atLeast: 250_000, rate: 0.72 },
     ],
-    basis: 'Estimated. American Muslims are over-represented in medicine and engineering; at high incomes it is likelier still.',
+    givenEducation: [
+      { atLeast: 'bachelors', rate: 0.2 },
+      { atLeast: 'graduate', rate: 0.42 },
+    ],
+    basis: 'Estimated. American Muslims are over-represented in medicine and engineering. Most men earning this much are in one of these jobs, and a doctor or lawyer has the degree by definition, so saying both is one fact, not two.',
   },
 
   // ----- Life. The immigrant-heavy population makes a second language ordinary, not rare.
@@ -330,6 +340,7 @@ export const RARITY_TRAITS: RarityTrait[] = [
     group: 'life',
     rate: 0.25,
     cluster: 'reading',
+    givenEducation: [{ atLeast: 'bachelors', rate: 0.33 }, { atLeast: 'graduate', rate: 0.4 }],
     basis: 'Estimated. Gallup has the American average falling to about a dozen books a year, with a median of five, so a dozen puts him in the upper quarter.',
   },
   {
@@ -338,6 +349,7 @@ export const RARITY_TRAITS: RarityTrait[] = [
     group: 'life',
     rate: 0.15,
     cluster: 'reading',
+    givenEducation: [{ atLeast: 'bachelors', rate: 0.2 }, { atLeast: 'graduate', rate: 0.26 }],
     basis: 'Estimated, and falling: reading time has dropped steadily in the American Time Use Survey.',
   },
   {
@@ -391,11 +403,21 @@ export const VERDICTS: { below: number; label: string }[] = [
   { below: Infinity, label: 'You and everyone else' },
 ]
 
-/** The rate for a trait, given how old he is and what he already said he earns. */
-export function traitRate(trait: RarityTrait, age: number, income: number): number {
+/** The rate for a trait, given his age and what he has already told us about himself. */
+export function traitRate(
+  trait: RarityTrait,
+  age: number,
+  income: number,
+  education: MinEducation = 'any',
+): number {
   let rate = trait.rate
   for (const band of trait.byAge ?? []) if (age >= band.from) rate = band.rate
-  // Income only ever makes these likelier, so take whichever is higher rather than replacing.
+  // What he has already said only ever makes these likelier, so take whichever is higher
+  // rather than replacing. A doctor on $250k is one fact about him, not two.
   for (const step of trait.givenIncome ?? []) if (income >= step.atLeast) rate = Math.max(rate, step.rate)
+  const reached = EDUCATION_STEPS.indexOf(education)
+  for (const step of trait.givenEducation ?? []) {
+    if (reached >= EDUCATION_STEPS.indexOf(step.atLeast)) rate = Math.max(rate, step.rate)
+  }
   return rate
 }

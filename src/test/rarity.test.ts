@@ -238,6 +238,54 @@ describe('traits that depend on his age or his wallet', () => {
   })
 })
 
+describe('things he has already told us', () => {
+  // A doctor earning $250k is one fact about him, not two, so the job must stop costing him
+  // once the wage already implies it.
+  it('stops charging for a prestige job once the wage already says it', () => {
+    const cost = (claims: Partial<RarityProfile>) => {
+      const withJob = run({ ...claims, traits: ['prestigeJob'] }).count
+      return withJob / run(claims).count
+    }
+    expect(cost({})).toBeLessThan(0.2)
+    expect(cost({ income: 100_000 })).toBeGreaterThan(cost({}))
+    expect(cost({ income: 250_000 })).toBe(1)
+    expect(cost({ minEducation: 'graduate', income: 250_000 })).toBe(1)
+  })
+
+  it('charges less for a prestige job the further he went in school', () => {
+    const cost = (education: 'any' | 'bachelors' | 'graduate') => {
+      const claims = { minEducation: education } as Partial<RarityProfile>
+      return run({ ...claims, traits: ['prestigeJob'] }).count / run(claims).count
+    }
+    expect(cost('bachelors')).toBeGreaterThan(cost('any'))
+    expect(cost('graduate')).toBeGreaterThan(cost('bachelors'))
+  })
+
+  it.each(['readsBooks', 'readsDaily'])('charges less for %s the further he went in school', (id) => {
+    const cost = (education: 'any' | 'graduate') => {
+      const claims = { minEducation: education } as Partial<RarityProfile>
+      return run({ ...claims, traits: [id] }).count / run(claims).count
+    }
+    expect(cost('graduate')).toBeGreaterThan(cost('any'))
+  })
+
+  it.each(RARITY_TRAITS.filter((trait) => trait.givenEducation).map((trait) => trait.id))(
+    '%s never gets rarer as he gains education',
+    (id) => {
+      const trait = RARITY_TRAITS.find((candidate) => candidate.id === id)!
+      const ladder: ('any' | 'highSchool' | 'someCollege' | 'bachelors' | 'graduate')[] = [
+        'any',
+        'highSchool',
+        'someCollege',
+        'bachelors',
+        'graduate',
+      ]
+      const rates = ladder.map((level) => traitRate(trait, 30, 0, level))
+      for (let i = 1; i < rates.length; i++) expect(rates[i]).toBeGreaterThanOrEqual(rates[i - 1])
+    },
+  )
+})
+
 describe('an ordinary brother is told he is ordinary', () => {
   it('tells a man who claims nothing that he is everyone', () => {
     expect(baseline.verdict).toBe('You and everyone else')
