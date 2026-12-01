@@ -8,7 +8,7 @@ import {
   VERDICTS,
   type RarityTrait,
 } from '../data/rarity'
-import { AGE_MAX, AGE_MIN, HEIGHT_MAX, HEIGHT_MIN, type MaritalStatus } from '../data/population'
+import { ADULT_AGE, AGE_MAX, AGE_MIN, HEIGHT_MAX, HEIGHT_MIN, type MaritalStatus } from '../data/population'
 import { countMatching, DEFAULT_FILTERS, type Filters, type MinEducation } from './filters'
 
 // "How rare am I": the same population model, pointed at the man filling in the form instead of
@@ -32,8 +32,12 @@ import { countMatching, DEFAULT_FILTERS, type Filters, type MinEducation } from 
 /** Half-width of the age band he is compared against, in years. */
 export const PEER_AGE_SPAN = 3
 
+/** Who he is measured against: every adult man, or only men his own age. */
+export type CompareWith = 'all' | 'age'
+
 export interface RarityProfile {
   age: number
+  compareWith: CompareWith
   /** Inches; null to leave height out. */
   height: number | null
   minEducation: MinEducation
@@ -74,6 +78,7 @@ export interface RarityResult {
 
 export const EMPTY_PROFILE: RarityProfile = {
   age: 27,
+  compareWith: 'all',
   height: null,
   minEducation: 'any',
   income: 0,
@@ -87,13 +92,19 @@ const TRAITS_BY_ID = new Map(RARITY_TRAITS.map((trait) => [trait.id, trait]))
 
 export function computeRarity(profile: RarityProfile): RarityResult {
   const age = clamp(Math.round(profile.age), AGE_MIN, AGE_MAX)
-  // The comparison group: his age, and his marital status when he gave one. Neither makes him
-  // rare, they just decide who "men like you" means.
+  // The comparison group. Neither age nor marital status makes him rare; they only decide who
+  // "men like you" means. Comparing with every adult man answers "how many are out there",
+  // which is what the page promises; comparing with his own age is the fairer ranking, since a
+  // man of 24 hasn't had the years to earn or buy anything yet. Either way his own age still
+  // sets his trait rates, so owning a home young counts for more.
+  const ageBand =
+    profile.compareWith === 'age'
+      ? { ageMin: Math.max(AGE_MIN, age - PEER_AGE_SPAN), ageMax: Math.min(AGE_MAX, age + PEER_AGE_SPAN) }
+      : { ageMin: ADULT_AGE, ageMax: AGE_MAX }
   const peerFilters: Filters = {
     ...DEFAULT_FILTERS,
     sex: 'male',
-    ageMin: Math.max(AGE_MIN, age - PEER_AGE_SPAN),
-    ageMax: Math.min(AGE_MAX, age + PEER_AGE_SPAN),
+    ...ageBand,
     ...(profile.marital ? { marital: [profile.marital] } : {}),
   }
   const peers = countMatching(peerFilters)

@@ -305,17 +305,6 @@ export const RARITY_TRAITS: RarityTrait[] = [
     ],
     basis: 'Estimated. American Muslims are over-represented in medicine and engineering; at high incomes it is likelier still.',
   },
-  {
-    id: 'sixFiguresBefore30',
-    label: 'Six figures before 30',
-    group: 'money',
-    rate: 0.06,
-    givenIncome: [
-      { atLeast: 100_000, rate: 0.45 },
-      { atLeast: 250_000, rate: 0.7 },
-    ],
-    basis: 'Estimated from the model: about 12% of Muslim adults earn $100k+, and far fewer that early. Already earning it makes it likely.',
-  },
 
   // ----- Life. The immigrant-heavy population makes a second language ordinary, not rare.
   {
@@ -377,14 +366,6 @@ export const RARITY_TRAITS: RarityTrait[] = [
     ],
     givenIncome: [{ atLeast: 150_000, rate: 0.35 }],
     basis: 'Estimated. Travel takes money and years.',
-  },
-  {
-    id: 'noTattoos',
-    label: 'No tattoos',
-    group: 'life',
-    rate: 0.85,
-    independent: true,
-    basis: 'Estimated, and high: about a third of US adults have one, far fewer among Muslims.',
   },
 ]
 

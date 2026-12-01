@@ -409,6 +409,37 @@ body {
   font-weight: 600;
 }
 
+.compare {
+  display: inline-flex;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--bg);
+}
+
+.compare button {
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 16px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 150ms, color 150ms;
+}
+
+.compare button:hover {
+  color: var(--text);
+}
+
+.compare button.is-active {
+  background: var(--accent);
+  color: #10231d;
+  font-weight: 600;
+}
+
 .rarity-line {
   margin: 10px 0 0;
   color: var(--muted);
@@ -442,6 +473,23 @@ body {
 
 .working li:first-child {
   color: var(--text);
+}
+
+.working span {
+  flex: 1;
+}
+
+.working em {
+  color: var(--muted);
+  font-style: normal;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+.working strong {
+  min-width: 68px;
+  text-align: right;
 }
 
 .working strong {

@@ -93,8 +93,8 @@ describe('every input points upward', () => {
   })
 
   it('does not call an utterly ordinary man rare, however much he ticks', () => {
-    // Two languages, a sport at school, no tattoos, cooks, lives alone: the definition of normal.
-    const ordinary = run({ traits: ['twoLanguages', 'playedSport', 'noTattoos', 'cooks', 'ownPlace'] })
+    // Two languages, a sport at school, cooks, lives alone: the definition of normal.
+    const ordinary = run({ traits: ['twoLanguages', 'playedSport', 'cooks', 'ownPlace'] })
     expect(ordinary.share).toBeGreaterThan(0.1)
     expect(['You and everyone else', 'Pretty normal, akhi']).toContain(ordinary.verdict)
   })
@@ -211,7 +211,7 @@ describe('traits that depend on his age or his wallet', () => {
     expect(run({ age: young, traits: [id] }).share).toBeGreaterThan(run({ age: old, traits: [id] }).share)
   })
 
-  it.each(['ownsHome', 'prestigeJob', 'sixFiguresBefore30', 'debtFree', 'tenCountries'])(
+  it.each(['ownsHome', 'prestigeJob', 'debtFree', 'tenCountries'])(
     '%s costs a high earner less, because it is expected of him',
     (id) => {
       // Owning a home on $250k is ordinary; owning one on an average wage is not.
