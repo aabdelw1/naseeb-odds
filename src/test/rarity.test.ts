@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { CLUSTER_CORRELATION, RARITY_TRAITS, traitRate, VERDICTS, type RarityTrait } from '../data/rarity'
+import {
+  CLUSTER_CORRELATION,
+  RARITY_TRAITS,
+  TABLE_STAKES_RATE,
+  traitRate,
+  VERDICTS,
+  type RarityTrait,
+} from '../data/rarity'
 import { ALL_MARITAL_STATUSES, EDUCATION_STEPS, INCOME_STEPS, type MaritalStatus } from '../lib/filterOptions'
 import { computeRarity, EMPTY_PROFILE, formatOneIn, formatRarity, type RarityProfile } from '../lib/rarity'
 
@@ -17,12 +24,17 @@ const baseline = run()
 
 const traitIds = RARITY_TRAITS.map((trait) => trait.id)
 const impliedBy = (a: RarityTrait, b: RarityTrait) => (a.implies ?? []).includes(b.id) || (b.implies ?? []).includes(a.id)
+/** Whether a trait is uncommon enough to narrow at all at the age these tests use. */
+const counts = (trait: RarityTrait) => traitRate(trait, 30, 0) < TABLE_STAKES_RATE
 
 /** Every pair of traits sharing a cluster, skipping pairs where one already covers the other. */
 const clusterPairs: [string, RarityTrait, RarityTrait][] = Object.keys(CLUSTER_CORRELATION).flatMap((cluster) => {
   const members = RARITY_TRAITS.filter((trait) => trait.cluster === cluster)
   return members.flatMap((a, i) =>
-    members.slice(i + 1).filter((b) => !impliedBy(a, b)).map((b): [string, RarityTrait, RarityTrait] => [cluster, a, b]),
+    members
+      .slice(i + 1)
+      .filter((b) => !impliedBy(a, b) && counts(a) && counts(b))
+      .map((b): [string, RarityTrait, RarityTrait] => [cluster, a, b]),
   )
 })
 
@@ -60,10 +72,31 @@ describe('the comparison group', () => {
 describe('every input points upward', () => {
   it.each(traitIds)('adding %s never leaves more men standing', (id) => {
     const withTrait = run({ traits: [id] })
-    expect(withTrait.count).toBeLessThan(baseline.count)
+    expect(withTrait.count).toBeLessThanOrEqual(baseline.count)
     expect(withTrait.count).toBeGreaterThan(0)
     expect(withTrait.share).toBeGreaterThan(0)
-    expect(withTrait.share).toBeLessThan(1)
+    expect(withTrait.share).toBeLessThanOrEqual(1)
+  })
+
+  it.each(RARITY_TRAITS.filter((trait) => !counts(trait)).map((trait) => trait.id))(
+    'charges nothing for %s, which most men have anyway',
+    (id) => {
+      const result = run({ traits: [id] })
+      expect(result.count).toBe(baseline.count)
+      expect(result.share).toBe(1)
+      expect(result.verdict).toBe('You and everyone else')
+    },
+  )
+
+  it.each(RARITY_TRAITS.filter(counts).map((trait) => trait.id))('does charge for %s, which most men lack', (id) => {
+    expect(run({ traits: [id] }).count).toBeLessThan(baseline.count)
+  })
+
+  it('does not call an utterly ordinary man rare, however much he ticks', () => {
+    // Two languages, a sport at school, no tattoos, cooks, lives alone: the definition of normal.
+    const ordinary = run({ traits: ['twoLanguages', 'playedSport', 'noTattoos', 'cooks', 'ownPlace'] })
+    expect(ordinary.share).toBeGreaterThan(0.1)
+    expect(['You and everyone else', 'Pretty normal, akhi']).toContain(ordinary.verdict)
   })
 
   it.each([60, 64, 66, 68, 70, 72, 74, 76])('being %i inches or taller only narrows', (height) => {
@@ -140,14 +173,13 @@ describe('traits that are really one fact', () => {
     expect(run({ traits: [weak, strong] }).count).toBeCloseTo(run({ traits: [strong] }).count, 6)
   })
 
-  it.each(RARITY_TRAITS.filter((trait) => trait.independent).map((trait) => trait.id))(
-    '%s multiplies in flat, since nothing else predicts it',
-    (id) => {
-      const trait = RARITY_TRAITS.find((candidate) => candidate.id === id)!
-      const withIt = run({ traits: [id] }).count
-      expect(withIt / baseline.count).toBeCloseTo(traitRate(trait, 30, 0), 4)
-    },
-  )
+  it('multiplies an independent trait in flat, since nothing else predicts it', () => {
+    // Keeping his hair at 50 is uncommon enough to count, and unrelated to anything else here.
+    const trait = RARITY_TRAITS.find((candidate) => candidate.id === 'fullHair')!
+    const at50 = computeRarity({ ...EMPTY_PROFILE, age: 50, traits: ['fullHair'] })
+    const peers50 = computeRarity({ ...EMPTY_PROFILE, age: 50 })
+    expect(at50.count / peers50.count).toBeCloseTo(traitRate(trait, 50, 0), 4)
+  })
 
   it('still treats traits from different groups as unrelated', () => {
     const lifts = run({ traits: ['bench225'] }).count
