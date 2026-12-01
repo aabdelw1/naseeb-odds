@@ -5,7 +5,7 @@ interface Props {
   /** Message sent along with the link to the current search. */
   text: string
   /** Where the button sits, for usage stats. The count bar's is icon-only. */
-  placement: 'results' | 'count bar'
+  placement: 'results' | 'count bar' | 'rarity'
   /** The first time this changes, the button glows to draw the eye. */
   nudgeKey?: unknown
 }
