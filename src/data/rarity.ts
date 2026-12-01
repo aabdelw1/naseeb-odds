@@ -35,6 +35,14 @@ export interface RarityTrait {
   basis: string
 }
 
+/**
+ * A trait this common doesn't make anyone rare: it is what the typical man already has, so it
+ * costs nothing. Without this, ticking "speaks 2+ languages" (70% of Muslim men) still cut the
+ * pool by a third, and five ordinary traits added up to "rarer than 91%", which is nonsense.
+ * Rarity is meant to measure the distance above a typical man, not the size of an intersection.
+ */
+export const TABLE_STAKES_RATE = 0.5
+
 /** How strongly the traits inside one cluster overlap, from 0 (unrelated) to 1. */
 export const CLUSTER_CORRELATION: Record<string, number> = {
   lifting: 0.88, // benching, squatting and deadlifting are one fact about a man
