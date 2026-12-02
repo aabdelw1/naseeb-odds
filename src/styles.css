@@ -394,21 +394,40 @@ body {
   color: var(--muted);
 }
 
-/* Five tabs rather than three, so the labels need less room each. */
+/*
+ * Five tabs rather than three. Grid items default to min-width: auto, so a tab with a count on
+ * it refused to shrink to its share and pushed the last one out of the bar; min-width: 0 lets
+ * every column keep to its fifth. The count drops its pill here and rides along as a coloured
+ * number, which is what makes five labels fit in a 320px panel.
+ */
 .tabs--five {
   grid-template-columns: repeat(5, 1fr);
 }
 
+/* Five labels need the room the panel's padding was taking. */
+.rare .panel {
+  padding: 18px 15px;
+}
+
 .tabs--five .tab {
-  gap: 5px;
-  padding: 9px 2px;
-  font-size: 0.82rem;
+  min-width: 0;
+  gap: 3px;
+  padding: 9px 1px;
+  font-size: 0.75rem;
+  white-space: nowrap;
 }
 
 .tabs--five .badge {
-  min-width: 17px;
-  padding: 0 5px;
-  font-size: 0.7rem;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.tabs--five .tab[aria-selected='true'] .badge {
+  color: var(--accent);
 }
 
 /* Greyed rather than hidden, so it's clear deen is there for the Muslim count. */
