@@ -7,6 +7,7 @@ import {
   traitRate,
   VERDICTS,
   type RarityTrait,
+  type TraitGroup,
 } from '../data/rarity'
 import { ADULT_AGE, AGE_MAX, AGE_MIN, HEIGHT_MAX, HEIGHT_MIN, type MaritalStatus } from '../data/population'
 import { countMatching, DEFAULT_FILTERS, type Filters, type MinEducation } from './filters'
@@ -154,31 +155,38 @@ export function computeRarity(profile: RarityProfile): RarityResult {
  * marked independent, like keeping his hair, multiply in flat.
  */
 function traitFactors(profile: RarityProfile, age: number): { label: string; factor: number }[] {
-  const running = new Map<string, number>()
+  // One running share per group, not per cluster: a man who trains four days a week has already
+  // told us a lot about his bench, even though training and lifting sit in different clusters.
+  // Folding only within a cluster charged him the full standalone rate for the bench, which is
+  // the whole thing this is meant to avoid.
+  const running = new Map<TraitGroup, number>()
+  const clustersSeen = new Map<TraitGroup, Set<string>>()
+
   return countedTraits(profile).map((trait) => {
     // Practice travels together, so a man who prays all five is likelier to have the rest.
     const lift = trait.group === 'deen' && profile.praysFiveDaily ? PRACTISING_LIFT : 1
     const rate = Math.min(0.98, traitRate(trait, age, profile.income, profile.minEducation) * lift)
     // Something most men already have says nothing about him, so it costs nothing and is kept
-    // out of the running pools as well.
+    // out of the running pool as well.
     if (rate >= TABLE_STAKES_RATE) return { label: trait.label, factor: 1 }
     if (trait.independent) return { label: trait.label, factor: rate }
 
-    // Fold into the tightest pool it belongs to: its cluster if it has one, else its group.
-    const key = trait.cluster ?? `group:${trait.group}`
-    const correlation = trait.cluster ? (CLUSTER_CORRELATION[trait.cluster] ?? GROUP_CORRELATION) : GROUP_CORRELATION
-    const before = running.get(key)
+    const seen = clustersSeen.get(trait.group) ?? new Set<string>()
+    // Nearly the same fact as something he already claimed, or merely the same walk of life?
+    const sameFact = trait.cluster !== undefined && seen.has(trait.cluster)
+    const correlation = sameFact
+      ? (CLUSTER_CORRELATION[trait.cluster as string] ?? GROUP_CORRELATION[trait.group])
+      : GROUP_CORRELATION[trait.group]
+
+    const before = running.get(trait.group)
     const after = before === undefined ? rate : overlap(before, rate, correlation)
-    running.set(key, after)
-    // A cluster also sits inside its group, so a second cluster in the same group still overlaps.
-    const groupKey = `group:${trait.group}`
-    if (trait.cluster) {
-      const groupBefore = running.get(groupKey)
-      running.set(groupKey, groupBefore === undefined ? after : overlap(groupBefore, rate, GROUP_CORRELATION))
-    }
+    running.set(trait.group, after)
+    if (trait.cluster) seen.add(trait.cluster)
+    clustersSeen.set(trait.group, seen)
     return { label: trait.label, factor: before === undefined ? after : after / before }
   })
 }
+
 
 /** The chosen traits, in listed order, dropping any a stronger pick already covers. */
 function countedTraits(profile: RarityProfile): RarityTrait[] {
@@ -187,7 +195,9 @@ function countedTraits(profile: RarityProfile): RarityTrait[] {
     .filter((trait): trait is RarityTrait => trait !== undefined)
   // A hafiz needn't also be counted for ten juz.
   const covered = new Set(chosen.flatMap((trait) => trait.implies ?? []))
-  return chosen.filter((trait) => !covered.has(trait.id))
+  return chosen
+    .filter((trait) => !covered.has(trait.id))
+    .sort((a, b) => RARITY_TRAITS.indexOf(a) - RARITY_TRAITS.indexOf(b))
 }
 
 /** Two rates combined part way between independent and as overlapping as the rates allow. */

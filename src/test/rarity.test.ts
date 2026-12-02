@@ -189,6 +189,50 @@ describe('traits that are really one fact', () => {
   })
 })
 
+describe('traits from the same walk of life', () => {
+  // The gym stack was the worst case: a man said he trains four days a week and the bench was
+  // still charged at its full standalone 5%, as if the two had nothing to do with each other.
+  it('charges much less for a lift once he has said he trains', () => {
+    const cost = (claims: string[], added: string) =>
+      run({ traits: [...claims, added] }).count / run({ traits: claims }).count
+    const cold = cost([], 'bench225')
+    const trained = cost(['trains4x'], 'bench225')
+    expect(trained).toBeGreaterThan(cold * 3)
+    expect(trained).toBeGreaterThan(0.2)
+  })
+
+  it('leaves a whole gym stack about as rare as its rarest part', () => {
+    const everything = run({ traits: ['trains4x', 'bench225', 'squat315', 'deadlift405', 'playedSport'] }).count
+    const rarest = run({ traits: ['deadlift405'] }).count
+    // Rarer than the deadlift alone, but nothing like five separate coin flips.
+    expect(everything).toBeLessThan(rarest)
+    expect(everything).toBeGreaterThan(rarest * 0.4)
+  })
+
+  it.each([
+    ['body', ['trains4x', 'bench225']],
+    ['deen', ['hajj', 'arabicFluent']],
+    ['money', ['ownsBusiness', 'debtFree']],
+    ['life', ['readsBooks', 'instrument']],
+  ])('has %s traits overlap rather than multiply', (_, [first, second]) => {
+    const both = run({ traits: [first, second] }).count
+    const asIfUnrelated = (run({ traits: [first] }).count * run({ traits: [second] }).count) / baseline.count
+    expect(both).toBeGreaterThan(asIfUnrelated)
+  })
+
+  it('still treats a bench press and a book as unrelated', () => {
+    const both = run({ traits: ['bench225', 'readsBooks'] }).count
+    const asIfUnrelated = (run({ traits: ['bench225'] }).count * run({ traits: ['readsBooks'] }).count) / baseline.count
+    expect(both).toBeCloseTo(asIfUnrelated, 0)
+  })
+
+  it('gives the same answer however he ticks them', () => {
+    const forwards = run({ traits: ['trains4x', 'bench225', 'squat315', 'playedSport', 'readsBooks'] }).count
+    const backwards = run({ traits: ['readsBooks', 'playedSport', 'squat315', 'bench225', 'trains4x'] }).count
+    expect(backwards).toBeCloseTo(forwards, 6)
+  })
+})
+
 describe('traits that depend on his age or his wallet', () => {
   it.each([
     ['ownsHome', 24, 45],
