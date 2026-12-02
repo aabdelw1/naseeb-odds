@@ -10,6 +10,7 @@ import {
   type TraitGroup,
 } from '../data/rarity'
 import { ADULT_AGE, AGE_MAX, AGE_MIN, HEIGHT_MAX, HEIGHT_MIN, type MaritalStatus } from '../data/population'
+import type { EstimateLevel } from '../data/estimates'
 import { countMatching, DEFAULT_FILTERS, type Filters, type MinEducation } from './filters'
 
 // "How rare am I": the same population model, pointed at the man filling in the form instead of
@@ -39,6 +40,8 @@ export type CompareWith = 'all' | 'age'
 export interface RarityProfile {
   age: number
   compareWith: CompareWith
+  /** How hopeful the population figures are, as on the calculator. */
+  estimate: EstimateLevel
   /** Inches; null to leave height out. */
   height: number | null
   minEducation: MinEducation
@@ -80,6 +83,7 @@ export interface RarityResult {
 export const EMPTY_PROFILE: RarityProfile = {
   age: 27,
   compareWith: 'all',
+  estimate: 'realistic',
   height: null,
   minEducation: 'any',
   income: 0,
@@ -108,13 +112,13 @@ export function computeRarity(profile: RarityProfile): RarityResult {
     ...ageBand,
     ...(profile.marital ? { marital: [profile.marital] } : {}),
   }
-  const peers = countMatching(peerFilters)
+  const peers = countMatching(peerFilters, profile.estimate)
 
   const steps: RarityStep[] = []
   let filters = peerFilters
   const narrow = (label: string, change: Partial<Filters>) => {
     filters = { ...filters, ...change }
-    steps.push({ label, count: countMatching(filters) })
+    steps.push({ label, count: countMatching(filters, profile.estimate) })
   }
 
   // Only ever upward: each of these means "at least this", so a modest answer barely narrows.

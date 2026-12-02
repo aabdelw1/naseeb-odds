@@ -7,6 +7,7 @@ import {
   VERDICTS,
   type RarityTrait,
 } from '../data/rarity'
+import { ESTIMATE_LEVELS } from '../data/estimates'
 import { ALL_MARITAL_STATUSES, EDUCATION_STEPS, INCOME_STEPS, type MaritalStatus } from '../lib/filterOptions'
 import { computeRarity, EMPTY_PROFILE, formatOneIn, formatRarity, type RarityProfile } from '../lib/rarity'
 
@@ -394,6 +395,27 @@ describe('one claim against another', () => {
   it('counts a tall rich brother as rarer than a tall one alone', () => {
     const tall = run({ height: 74 }).count
     expect(run({ height: 74, income: 150_000 }).count).toBeLessThan(tall)
+  })
+})
+
+describe('how hopeful the figures are', () => {
+  const claims = { height: 71, minEducation: 'bachelors' as const, income: 100_000, praysFiveDaily: true }
+
+  it('counts more men the more generous the estimate', () => {
+    const counts = ESTIMATE_LEVELS.map((estimate) => run({ ...claims, estimate }).count)
+    for (let i = 1; i < counts.length; i++) expect(counts[i]).toBeGreaterThan(counts[i - 1])
+  })
+
+  it('compares against more men the more generous the estimate', () => {
+    const peers = ESTIMATE_LEVELS.map((estimate) => run({ estimate }).peers)
+    for (let i = 1; i < peers.length; i++) expect(peers[i]).toBeGreaterThan(peers[i - 1])
+  })
+
+  it.each(ESTIMATE_LEVELS)('still leaves him about as rare under %s', (estimate) => {
+    // The total moves, so the count moves with it; where he stands barely shifts.
+    const share = run({ ...claims, estimate }).share
+    expect(share).toBeGreaterThan(run({ ...claims, estimate: 'realistic' }).share * 0.5)
+    expect(share).toBeLessThan(run({ ...claims, estimate: 'realistic' }).share * 2)
   })
 })
 

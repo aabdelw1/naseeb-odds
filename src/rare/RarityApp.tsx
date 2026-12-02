@@ -14,6 +14,7 @@ import {
   type RarityProfile,
 } from '../lib/rarity'
 import { useTweenedNumber } from '../lib/useTweenedNumber'
+import { EstimateSwitch } from '../components/EstimateSwitch'
 import { ShareButton } from '../components/ShareButton'
 
 // "How rare am I": he fills in his own stats, the model counts how many men his age clear every
@@ -76,6 +77,7 @@ export default function RarityApp() {
           How rare <span>am I?</span>
         </h1>
         <p>Your stats against every Muslim man in America. Just for fun.</p>
+        <EstimateSwitch value={profile.estimate} onChange={(estimate) => update({ estimate })} bayArea={false} />
       </header>
 
       <main className="layout">
