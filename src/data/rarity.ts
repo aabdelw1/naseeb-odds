@@ -60,8 +60,18 @@ export const CLUSTER_CORRELATION: Record<string, number> = {
   languages: 0.6,
 }
 
-/** Overlap between traits in the same group that aren't in the same cluster. */
-export const GROUP_CORRELATION = 0.3
+/**
+ * Overlap between traits in the same group that aren't in the same cluster. Fitness is one
+ * habit, so a man who trains four days a week is far likelier to bench 225 than a man off the
+ * street; deen and money travel together nearly as much. Reading, languages and an instrument
+ * have much less to do with each other.
+ */
+export const GROUP_CORRELATION: Record<TraitGroup, number> = {
+  body: 0.65,
+  deen: 0.55,
+  money: 0.5,
+  life: 0.25,
+}
 
 /**
  * How much likelier a deen trait is for a man who already prays all five. Assumed: Pew shows
