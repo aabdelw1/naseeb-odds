@@ -394,6 +394,32 @@ body {
   color: var(--muted);
 }
 
+/* Five tabs rather than three, so the labels need less room each. */
+.tabs--five {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.tabs--five .tab {
+  gap: 5px;
+  padding: 9px 2px;
+  font-size: 0.82rem;
+}
+
+.tabs--five .badge {
+  min-width: 17px;
+  padding: 0 5px;
+  font-size: 0.7rem;
+}
+
+/* A setting, not a headline: quiet, and at the foot of the result. */
+.rare .estimate {
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid var(--panel-border);
+  width: 100%;
+  max-width: 420px;
+}
+
 /* "How rare am I" at /how-rare-am-i/: the verdict, and the working underneath it. */
 .rare .count {
   color: var(--gold);

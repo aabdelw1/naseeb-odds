@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { RARITY_TRAITS, TRAIT_GROUPS, type TraitGroup } from '../data/rarity'
 import { AGE_MAX, HEIGHT_MAX, HEIGHT_MIN, type MaritalStatus } from '../data/population'
 import { track } from '../lib/analytics'
@@ -13,6 +13,7 @@ import {
   type CompareWith,
   type RarityProfile,
 } from '../lib/rarity'
+import { useIsVisible } from '../lib/useIsVisible'
 import { useTweenedNumber } from '../lib/useTweenedNumber'
 import { EstimateSwitch } from '../components/EstimateSwitch'
 import { ShareButton } from '../components/ShareButton'
@@ -41,8 +42,16 @@ const MARITAL_LABELS: { value: MaritalStatus | 'any'; label: string }[] = [
   { value: 'married', label: 'Married' },
 ]
 
+type Tab = 'you' | TraitGroup
+
+const TABS: { id: Tab; label: string }[] = [{ id: 'you', label: 'You' }, ...TRAIT_GROUPS]
+
 export default function RarityApp() {
   const [profile, setProfile] = useState<RarityProfile>({ ...EMPTY_PROFILE, age: 27 })
+  const [tab, setTab] = useState<Tab>('you')
+  // On phones the result sits below the form, so keep the number on screen while he fills it in.
+  const countRef = useRef<HTMLDivElement>(null)
+  const countVisible = useIsVisible(countRef)
   const result = useMemo(() => computeRarity(profile), [profile])
   // Count the pool down rather than snapping to it, the way the calculator does.
   const tweened = useTweenedNumber(result.count)
@@ -57,6 +66,24 @@ export default function RarityApp() {
   }
 
   const peerLabel = profile.compareWith === 'age' ? 'Muslim men your age' : 'Muslim men in America'
+
+  // How much he has answered on each tab, so a long form shows its own progress.
+  const answered: Record<Tab, number> = {
+    you: [
+      profile.height !== null,
+      profile.minEducation !== 'any',
+      profile.income > 0,
+      profile.marital !== null,
+      profile.praysFiveDaily,
+      profile.mosqueWeekly,
+    ].filter(Boolean).length,
+    ...(Object.fromEntries(
+      TRAIT_GROUPS.map((group) => [
+        group.id,
+        profile.traits.filter((id) => RARITY_TRAITS.find((trait) => trait.id === id)?.group === group.id).length,
+      ]),
+    ) as Record<TraitGroup, number>),
+  }
 
   const headline = result.claimedNothing
     ? 'Go on then'
@@ -77,11 +104,30 @@ export default function RarityApp() {
           How rare <span>am I?</span>
         </h1>
         <p>Your stats against every Muslim man in America. Just for fun.</p>
-        <EstimateSwitch value={profile.estimate} onChange={(estimate) => update({ estimate })} bayArea={false} />
       </header>
 
       <main className="layout">
         <aside className="panel">
+          <div className="tabs tabs--five" role="tablist" aria-label="What to tell it">
+            {TABS.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                role="tab"
+                id={`tab-${option.id}`}
+                aria-selected={tab === option.id}
+                aria-controls={`panel-${option.id}`}
+                tabIndex={tab === option.id ? 0 : -1}
+                className="tab"
+                onClick={() => setTab(option.id)}
+              >
+                {option.label}
+                {answered[option.id] > 0 && <span className="badge">{answered[option.id]}</span>}
+              </button>
+            ))}
+          </div>
+
+          <TabPanel id="you" current={tab}>
           <Field label="Age" value={`${profile.age}`}>
             <Slider
               label="Age"
@@ -162,10 +208,12 @@ export default function RarityApp() {
             </div>
           </Field>
 
+          </TabPanel>
+
           {TRAIT_GROUPS.map((group) => (
-            <Field key={group.id} label={group.label}>
+            <TabPanel key={group.id} id={group.id} current={tab}>
               <TraitChips group={group.id} chosen={profile.traits} onToggle={toggleTrait} />
-            </Field>
+            </TabPanel>
           ))}
 
           <button
@@ -181,7 +229,9 @@ export default function RarityApp() {
         </aside>
 
         <section className="results" aria-live="polite">
-          <div className="count">{headline}</div>
+          <div className="count" ref={countRef}>
+            {headline}
+          </div>
           <div className="count-caption">
             {result.claimedNothing ? (
               <>Tell it something about yourself</>
@@ -245,8 +295,17 @@ export default function RarityApp() {
               })}
             </ol>
           )}
+
+          <EstimateSwitch value={profile.estimate} onChange={(estimate) => update({ estimate })} bayArea={false} />
         </section>
       </main>
+
+      {/* On phones the result sits below the form, so keep it in view. */}
+      <div className="count-bar" hidden={countVisible}>
+        <strong aria-hidden="true">{headline}</strong>
+        <span aria-hidden="true">{result.claimedNothing ? 'so far' : result.verdict}</span>
+        <ShareButton text={shareText} placement="count bar" />
+      </div>
 
       <footer className="footer">
         <a className="learn-more" href="/">
@@ -256,6 +315,20 @@ export default function RarityApp() {
           Counts come from the same model behind Naseeb Odds. Estimates, for fun, and not about any real person.
         </span>
       </footer>
+    </div>
+  )
+}
+
+function TabPanel({ id, current, children }: { id: Tab; current: Tab; children: ReactNode }) {
+  return (
+    <div
+      className="tab-panel"
+      role="tabpanel"
+      id={`panel-${id}`}
+      aria-labelledby={`tab-${id}`}
+      hidden={id !== current}
+    >
+      {children}
     </div>
   )
 }
