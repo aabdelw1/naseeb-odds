@@ -411,6 +411,12 @@ body {
   font-size: 0.7rem;
 }
 
+/* Greyed rather than hidden, so it's clear deen is there for the Muslim count. */
+.tab.is-disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 /* A setting, not a headline: quiet, and at the foot of the result. */
 .rare .estimate {
   margin-top: 26px;

@@ -11,7 +11,9 @@ import {
 } from '../data/rarity'
 import { ADULT_AGE, AGE_MAX, AGE_MIN, HEIGHT_MAX, HEIGHT_MIN, type MaritalStatus } from '../data/population'
 import type { EstimateLevel } from '../data/estimates'
+import { EDUCATION_LEVELS } from '../data/background'
 import { countMatching, DEFAULT_FILTERS, type Filters, type MinEducation } from './filters'
+import { countUsMen } from './usMenModel'
 
 // "How rare am I": the same population model, pointed at the man filling in the form instead of
 // at the people he's looking for.
@@ -37,8 +39,13 @@ export const PEER_AGE_SPAN = 3
 /** Who he is measured against: every adult man, or only men his own age. */
 export type CompareWith = 'all' | 'age'
 
+/** Which population he is one of. */
+export type Audience = 'muslim' | 'everyone'
+
 export interface RarityProfile {
   age: number
+  /** Muslim men, or every man in America. Deen plays no part in the second. */
+  audience: Audience
   compareWith: CompareWith
   /** How hopeful the population figures are, as on the calculator. */
   estimate: EstimateLevel
@@ -82,6 +89,7 @@ export interface RarityResult {
 
 export const EMPTY_PROFILE: RarityProfile = {
   age: 27,
+  audience: 'muslim',
   compareWith: 'all',
   estimate: 'realistic',
   height: null,
@@ -112,13 +120,14 @@ export function computeRarity(profile: RarityProfile): RarityResult {
     ...ageBand,
     ...(profile.marital ? { marital: [profile.marital] } : {}),
   }
-  const peers = countMatching(peerFilters, profile.estimate)
+  const count = counterFor(profile)
+  const peers = count(peerFilters)
 
   const steps: RarityStep[] = []
   let filters = peerFilters
   const narrow = (label: string, change: Partial<Filters>) => {
     filters = { ...filters, ...change }
-    steps.push({ label, count: countMatching(filters, profile.estimate) })
+    steps.push({ label, count: count(filters) })
   }
 
   // Only ever upward: each of these means "at least this", so a modest answer barely narrows.
@@ -129,27 +138,43 @@ export function computeRarity(profile: RarityProfile): RarityResult {
     narrow(educationLabel(profile.minEducation), { minEducation: profile.minEducation })
   }
   if (profile.income > 0) narrow(`Earns $${Math.round(profile.income / 1000)}k+`, { minIncome: profile.income })
-  if (profile.praysFiveDaily) narrow('Prays all five daily', { praysFiveDaily: true })
-  if (profile.mosqueWeekly) narrow('At the masjid weekly', { mosqueWeekly: true })
-
-  let count = steps.length > 0 ? steps[steps.length - 1].count : peers
-  for (const { label, factor } of traitFactors(profile, age)) {
-    count *= factor
-    steps.push({ label, count })
+  if (profile.audience === 'muslim') {
+    if (profile.praysFiveDaily) narrow('Prays all five daily', { praysFiveDaily: true })
+    if (profile.mosqueWeekly) narrow('At the masjid weekly', { mosqueWeekly: true })
   }
 
-  const share = peers === 0 ? 0 : count / peers
+  let standing = steps.length > 0 ? steps[steps.length - 1].count : peers
+  for (const { label, factor } of traitFactors(profile, age)) {
+    standing *= factor
+    steps.push({ label, count: standing })
+  }
+
+  const share = peers === 0 ? 0 : standing / peers
   const claimedNothing = steps.length === 0
   return {
-    count,
+    count: standing,
     peers,
     share,
     rarerThan: Math.max(0, 1 - share),
     claimedNothing,
-    aloneInTheCountry: count < 1,
+    aloneInTheCountry: standing < 1,
     verdict: verdictFor(share, claimedNothing),
     steps,
   }
+}
+
+/** Counts the population he belongs to, with the page's "or taller, or more" meaning. */
+function counterFor(profile: RarityProfile): (filters: Filters) => number {
+  if (profile.audience === 'muslim') return (filters) => countMatching(filters, profile.estimate)
+  return (filters) =>
+    countUsMen({
+      ageMin: filters.ageMin,
+      ageMax: filters.ageMax,
+      heightMin: filters.heightMin > HEIGHT_MIN ? filters.heightMin : null,
+      minEducationRank: EDUCATION_LEVELS.indexOf(filters.minEducation as never),
+      minIncome: filters.minIncome,
+      marital: filters.marital.length === 1 ? filters.marital[0] : null,
+    })
 }
 
 /**
@@ -169,7 +194,10 @@ function traitFactors(profile: RarityProfile, age: number): { label: string; fac
   return countedTraits(profile).map((trait) => {
     // Practice travels together, so a man who prays all five is likelier to have the rest.
     const lift = trait.group === 'deen' && profile.praysFiveDaily ? PRACTISING_LIFT : 1
-    const rate = Math.min(0.98, traitRate(trait, age, profile.income, profile.minEducation) * lift)
+    const rate = Math.min(
+      0.98,
+      traitRate(trait, age, profile.income, profile.minEducation, profile.audience === 'everyone') * lift,
+    )
     // Something most men already have says nothing about him, so it costs nothing and is kept
     // out of the running pool as well.
     if (rate >= TABLE_STAKES_RATE) return { label: trait.label, factor: 1 }
@@ -200,6 +228,7 @@ function countedTraits(profile: RarityProfile): RarityTrait[] {
   // A hafiz needn't also be counted for ten juz.
   const covered = new Set(chosen.flatMap((trait) => trait.implies ?? []))
   return chosen
+    .filter((trait) => profile.audience === 'muslim' || trait.group !== 'deen')
     .filter((trait) => !covered.has(trait.id))
     .sort((a, b) => RARITY_TRAITS.indexOf(a) - RARITY_TRAITS.indexOf(b))
 }
