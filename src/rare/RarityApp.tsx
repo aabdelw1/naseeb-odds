@@ -7,6 +7,7 @@ import { formatCount, formatIncome } from '../lib/format'
 import {
   computeRarity,
   EMPTY_PROFILE,
+  type Audience,
   formatFeet,
   formatOneIn,
   formatRarity,
@@ -57,6 +58,12 @@ export default function RarityApp() {
   const tweened = useTweenedNumber(result.count)
   const update = (change: Partial<RarityProfile>) => setProfile((current) => ({ ...current, ...change }))
 
+  const everyone = profile.audience === 'everyone'
+  const setAudience = (audience: Audience) => {
+    update({ audience })
+    if (audience === 'everyone' && tab === 'deen') setTab('you')
+  }
+
   const toggleTrait = (id: string) => {
     setProfile((current) => {
       const has = current.traits.includes(id)
@@ -65,7 +72,8 @@ export default function RarityApp() {
     })
   }
 
-  const peerLabel = profile.compareWith === 'age' ? 'Muslim men your age' : 'Muslim men in America'
+  const population = profile.audience === 'muslim' ? 'Muslim men' : 'men'
+  const peerLabel = profile.compareWith === 'age' ? `${population} your age` : `${population} in America`
 
   // How much he has answered on each tab, so a long form shows its own progress.
   const answered: Record<Tab, number> = {
@@ -92,10 +100,10 @@ export default function RarityApp() {
       : formatCount(Math.round(tweened))
 
   const shareText = result.claimedNothing
-    ? 'How rare am I? Find out where you land among Muslim men in America.'
+    ? 'How rare am I? Find out where you land among men in America.'
     : result.aloneInTheCountry
       ? `Apparently there is nobody else like me in America. ${result.verdict}.`
-      : `There are about ${formatCount(Math.round(result.count))} Muslim men in America like me. ${result.verdict}.`
+      : `There are about ${formatCount(Math.round(result.count))} ${population.toLowerCase()} in America like me. ${result.verdict}.`
 
   return (
     <div className="app rare">
@@ -103,7 +111,7 @@ export default function RarityApp() {
         <h1>
           How rare <span>am I?</span>
         </h1>
-        <p>Your stats against every Muslim man in America. Just for fun.</p>
+        <p>Your stats against every {everyone ? 'man' : 'Muslim man'} in America. Just for fun.</p>
       </header>
 
       <main className="layout">
@@ -118,7 +126,9 @@ export default function RarityApp() {
                 aria-selected={tab === option.id}
                 aria-controls={`panel-${option.id}`}
                 tabIndex={tab === option.id ? 0 : -1}
-                className="tab"
+                className={everyone && option.id === 'deen' ? 'tab is-disabled' : 'tab'}
+                disabled={everyone && option.id === 'deen'}
+                title={everyone && option.id === 'deen' ? 'Deen only applies to the Muslim count' : undefined}
                 onClick={() => setTab(option.id)}
               >
                 {option.label}
@@ -128,6 +138,26 @@ export default function RarityApp() {
           </div>
 
           <TabPanel id="you" current={tab}>
+          <Field label="Out of">
+            <div className="segmented" role="radiogroup" aria-label="Which men to count">
+              {([
+                ['muslim', 'Muslim men'],
+                ['everyone', 'All men'],
+              ] as [Audience, string][]).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={profile.audience === value}
+                  className={profile.audience === value ? 'is-active' : undefined}
+                  onClick={() => setAudience(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </Field>
+
           <Field label="Age" value={`${profile.age}`}>
             <Slider
               label="Age"
@@ -197,15 +227,18 @@ export default function RarityApp() {
             <div className="toggles">
               <Toggle
                 label="Pray all five daily"
-                checked={profile.praysFiveDaily}
+                checked={profile.praysFiveDaily && !everyone}
+                disabled={everyone}
                 onChange={(praysFiveDaily) => update({ praysFiveDaily })}
               />
               <Toggle
                 label="At the masjid weekly"
-                checked={profile.mosqueWeekly}
+                checked={profile.mosqueWeekly && !everyone}
+                disabled={everyone}
                 onChange={(mosqueWeekly) => update({ mosqueWeekly })}
               />
             </div>
+            {everyone && <p className="hint">Deen only counts when you're counting Muslim men.</p>}
           </Field>
 
           </TabPanel>
@@ -239,7 +272,7 @@ export default function RarityApp() {
               <>fewer than one man left standing</>
             ) : (
               <>
-                Muslim men in America like you · <strong>{formatOneIn(result.share)}</strong>
+                {population} in America like you · <strong>{formatOneIn(result.share)}</strong>
               </>
             )}
           </div>
@@ -254,7 +287,7 @@ export default function RarityApp() {
 
           <div className="compare" role="radiogroup" aria-label="Who to compare with">
             {([
-              ['all', 'All brothers'],
+              ['all', 'All ages'],
               ['age', 'My age'],
             ] as [CompareWith, string][]).map(([value, label]) => (
               <button
@@ -277,7 +310,7 @@ export default function RarityApp() {
           {result.steps.length > 0 && (
             <ol className="working">
               <li>
-                <span>{profile.compareWith === 'age' ? 'Muslim men your age' : 'Muslim men in America'}</span>
+                <span>{peerLabel}</span>
                 <strong>{formatCount(result.peers)}</strong>
               </li>
               {result.steps.map((step, index) => {
@@ -296,7 +329,9 @@ export default function RarityApp() {
             </ol>
           )}
 
-          <EstimateSwitch value={profile.estimate} onChange={(estimate) => update({ estimate })} bayArea={false} />
+          {!everyone && (
+            <EstimateSwitch value={profile.estimate} onChange={(estimate) => update({ estimate })} bayArea={false} />
+          )}
         </section>
       </main>
 
@@ -426,11 +461,27 @@ function Steps<T>({ label, steps, value, format, onChange }: StepsProps<T>) {
   )
 }
 
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+function Toggle({
+  label,
+  checked,
+  disabled = false,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  disabled?: boolean
+  onChange: (checked: boolean) => void
+}) {
   return (
-    <label className="toggle">
+    <label className={disabled ? 'toggle is-disabled' : 'toggle'}>
       <span>{label}</span>
-      <input type="checkbox" role="switch" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      <input
+        type="checkbox"
+        role="switch"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+      />
     </label>
   )
 }

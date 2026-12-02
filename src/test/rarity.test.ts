@@ -419,6 +419,59 @@ describe('how hopeful the figures are', () => {
   })
 })
 
+describe('counting every man in America', () => {
+  const everyone = (o: Partial<RarityProfile> = {}) => run({ audience: 'everyone', ...o })
+
+  it('compares him with a far bigger country', () => {
+    expect(everyone().peers).toBeGreaterThan(100_000_000)
+    expect(everyone().peers).toBeGreaterThan(run().peers * 50)
+  })
+
+  it.each([
+    ["a bachelor's degree", { minEducation: 'bachelors' as const }, 0.28, 0.38],
+    ['a graduate degree', { minEducation: 'graduate' as const }, 0.08, 0.17],
+    ["being 5'9\" or taller", { height: 69 }, 0.5, 0.65],
+    ['earning $100k+', { income: 100_000 }, 0.07, 0.2],
+  ])('puts %s within a believable share of American men', (_, claims, low, high) => {
+    const share = everyone(claims).share
+    expect(share).toBeGreaterThan(low)
+    expect(share).toBeLessThan(high)
+  })
+
+  it('counts about a third of American men as never married', () => {
+    // Marital status picks the comparison group rather than narrowing, so it shows up in the
+    // peers rather than in the share.
+    const neverMarried = everyone({ marital: 'neverMarried' })
+    expect(neverMarried.share).toBe(1)
+    const slice = neverMarried.peers / everyone().peers
+    expect(slice).toBeGreaterThan(0.25)
+    expect(slice).toBeLessThan(0.4)
+  })
+
+  it('ignores deen entirely, since it has no meaning for everyone', () => {
+    const plain = everyone({ height: 72 })
+    const withDeen = everyone({ height: 72, praysFiveDaily: true, mosqueWeekly: true, traits: ['hafiz', 'hajj'] })
+    expect(withDeen.count).toBe(plain.count)
+    expect(withDeen.steps.map((step) => step.label)).toEqual(plain.steps.map((step) => step.label))
+  })
+
+  it('still counts the traits that apply to anyone', () => {
+    expect(everyone({ traits: ['bench225'] }).count).toBeLessThan(everyone().count)
+    expect(everyone({ traits: ['readsBooks'] }).count).toBeLessThan(everyone().count)
+  })
+
+  it('knows a second language is ordinary for Muslims and uncommon for everyone else', () => {
+    // 70% of Muslim men against roughly a fifth of American men.
+    expect(run({ traits: ['twoLanguages'] }).share).toBe(1)
+    expect(everyone({ traits: ['twoLanguages'] }).share).toBeLessThan(0.3)
+  })
+
+  it('narrows the same way as the Muslim count does', () => {
+    const counts = [66, 70, 74].map((height) => everyone({ height }).count)
+    for (let i = 1; i < counts.length; i++) expect(counts[i]).toBeLessThan(counts[i - 1])
+  })
+})
+
 describe('the numbers it prints', () => {
   it('never reports a share outside nought to one, whatever is thrown at it', () => {
     const cases: Partial<RarityProfile>[] = [

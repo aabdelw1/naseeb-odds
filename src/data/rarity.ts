@@ -32,6 +32,8 @@ export interface RarityTrait {
   givenIncome?: { atLeast: number; rate: number }[]
   /** Rate once he already has this much education; the highest he clears wins. */
   givenEducation?: { atLeast: MinEducation; rate: number }[]
+  /** Rate among all American men, when it differs sharply from the Muslim one. */
+  generalRate?: number
   /** Traits this one makes redundant, so they aren't counted twice. */
   implies?: string[]
   /** True when nothing else here predicts it, so it multiplies in flat. */
@@ -332,17 +334,19 @@ export const RARITY_TRAITS: RarityTrait[] = [
     label: 'Speaks 2+ languages',
     group: 'life',
     rate: 0.7,
+    generalRate: 0.22,
     cluster: 'languages',
-    basis: 'Estimated. Most US Muslim adults are immigrants or their children.',
+    basis: 'Estimated. Most US Muslim adults are immigrants or their children, so it is ordinary among them and uncommon among Americans at large.',
   },
   {
     id: 'threeLanguages',
     label: 'Speaks 3+ languages',
     group: 'life',
     rate: 0.25,
+    generalRate: 0.06,
     cluster: 'languages',
     implies: ['twoLanguages'],
-    basis: 'Estimated.',
+    basis: 'Estimated, and much rarer outside the Muslim population.',
   },
   {
     id: 'readsBooks',
@@ -419,8 +423,9 @@ export function traitRate(
   age: number,
   income: number,
   education: MinEducation = 'any',
+  general = false,
 ): number {
-  let rate = trait.rate
+  let rate = general ? (trait.generalRate ?? trait.rate) : trait.rate
   for (const band of trait.byAge ?? []) if (age >= band.from) rate = band.rate
   // What he has already said only ever makes these likelier, so take whichever is higher
   // rather than replacing. A doctor on $250k is one fact about him, not two.
