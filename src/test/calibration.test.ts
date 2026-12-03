@@ -17,7 +17,8 @@ import { ESTIMATE_LEVELS, ESTIMATES } from '../data/estimates'
 import { ADULT_POPULATION, ADULT_SEX_SHARE, ETHNIC_GROUPS, HEIGHT_SD, type Ethnicity } from '../data/population'
 import { CONVERTS, MOSQUE_WEEKLY, PRAYS_FIVE_DAILY, SECT_SHARES, type PracticeRates, type Sect } from '../data/religion'
 import { ALL_ETHNICITIES, ALL_NATIVITIES, countMatching, DEFAULT_FILTERS, type Filters } from '../lib/filters'
-import { CELLS } from '../lib/model'
+import { UNINCORPORATED_RATE } from '../data/selfEmployment'
+import { CELLS, incomeShare } from '../lib/model'
 import { normalCdf } from '../lib/stats'
 import { expectNear } from './assertions'
 import { count, share, shareExcluding } from './helpers'
@@ -206,6 +207,73 @@ describe('earnings (Pew 2017, ISPU 2025)', () => {
       const sourceRatio = ETHNIC_GROUPS[e].householdIncome100kPlus / average
       // Loose: ISPU reports household income, and Black immigrant earnings sit at the fit's floor.
       expect(Math.abs(modelRatio / sourceRatio - 1), `${e}: ${modelRatio.toFixed(2)} vs ${sourceRatio.toFixed(2)}`).toBeLessThan(0.15)
+    }
+  })
+})
+
+describe('self-employment (BLS Spotlight on Statistics)', () => {
+  const adults = CELLS.filter((c) => c.adult)
+
+  it('gives every adult a self-employed slice and no child one', () => {
+    for (const cell of adults) {
+      expect(cell.selfEmployed).toBe(UNINCORPORATED_RATE[cell.education!])
+      expect(cell.selfEmployed).toBeGreaterThan(0)
+      expect(cell.selfEmployed).toBeLessThan(0.15)
+    }
+    for (const cell of CELLS.filter((c) => !c.adult)) expect(cell.selfEmployed).toBe(0)
+  })
+
+  it('lands near the published 7% of earners overall', () => {
+    const earners = adults.reduce((s, c) => s + c.weight * c.earners, 0)
+    const own = adults.reduce((s, c) => s + c.weight * c.earners * c.selfEmployed, 0)
+    expectNear(own / earners, 0.07, 0.01, 'unincorporated self-employed')
+  })
+
+  // A man in his earning years, so the thresholds below sit either side of his median rather
+  // than all out in his tail. The crossover moves with the median: for a 20-year-old on a
+  // quarter of this wage, $100k is already far tail, and the business half wins there too.
+  const primeAge = () =>
+    adults.find((c) => c.education === 'bachelors' && c.sex === 'male' && c.band.min >= 35 && c.band.min < 55)!
+
+  it('thins the six-figure middle but fattens the far tail', () => {
+    // The people BLS leaves out are the lower-earning ones: incorporated owners are already
+    // counted as wage workers. So correcting it moves the middle DOWN, while the wider spread
+    // on business income puts more men in the very top tail. A single lognormal cannot do both.
+    const cell = primeAge()
+    const salaried = { ...cell, selfEmployed: 0 }
+    expect(incomeShare(cell, 100_000)).toBeLessThan(incomeShare(salaried, 100_000))
+    expect(incomeShare(cell, 1_000_000)).toBeGreaterThan(incomeShare(salaried, 1_000_000))
+  })
+
+  it('crosses over exactly once, going up', () => {
+    // Below the crossover the mixture is thinner than the wage alone, above it thicker, and it
+    // never flips back. If it crossed twice the discount and the spread would be fighting each
+    // other rather than describing one population.
+    const cell = primeAge()
+    const salaried = { ...cell, selfEmployed: 0 }
+    const thicker = (at: number) => incomeShare(cell, at) > incomeShare(salaried, at)
+    let flips = 0
+    for (let at = 20_000; at <= 2_000_000; at += 20_000) {
+      if (thicker(at) !== thicker(at - 20_000)) flips++
+    }
+    expect(flips).toBe(1)
+    expect(thicker(50_000)).toBe(false)
+    expect(thicker(2_000_000)).toBe(true)
+  })
+
+  it('still lets an adjusted median move the whole cell, so the ethnicity fit works', () => {
+    // fitEthnicityEarnings moves a cell's earnings by passing a median. If only the wage half
+    // responded, the fit would quietly lose its grip on the self-employed slice.
+    const cell = adults.find((c) => c.education === 'bachelors' && c.sex === 'male')!
+    const base = incomeShare(cell, 100_000, cell.medianIncome)
+    expect(incomeShare(cell, 100_000, cell.medianIncome * 1.5)).toBeGreaterThan(base)
+    expect(incomeShare(cell, 100_000, cell.medianIncome * 0.5)).toBeLessThan(base)
+  })
+
+  it('never lets the two halves add up to more than the cell has earners', () => {
+    for (const cell of adults) {
+      expect(incomeShare(cell, 1)).toBeLessThanOrEqual(cell.earners + 1e-9)
+      expect(incomeShare(cell, 100_000)).toBeLessThanOrEqual(cell.earners + 1e-9)
     }
   })
 })

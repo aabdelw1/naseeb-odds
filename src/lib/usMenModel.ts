@@ -17,6 +17,7 @@ import {
   US_MALE_MARITAL,
   US_RETIRED_EARNERS,
 } from '../data/usMen'
+import { SELF_EMPLOYMENT, UNINCORPORATED_RATE } from '../data/selfEmployment'
 import { normalCdf } from './stats'
 
 // Every adult man in America, as a small set of cells: age band by education by marital status.
@@ -36,6 +37,8 @@ export interface UsManCell {
   earners: number
   medianIncome: number
   incomeSigma: number
+  /** Share of this cell's earners who are unincorporated self-employed. */
+  selfEmployed: number
 }
 
 export interface UsMenQuery {
@@ -78,6 +81,7 @@ function buildUsMen(): UsManCell[] {
           medianIncome:
             earnings.median * PART_TIME_ADJUSTMENT.median * US_MALE_EARNINGS_PREMIUM * ageFactor,
           incomeSigma: earnings.sigma + PART_TIME_ADJUSTMENT.sigma,
+          selfEmployed: UNINCORPORATED_RATE[education],
         })
       }
     }
@@ -131,8 +135,18 @@ export function countUsMen(query: UsMenQuery): number {
   return Math.round(count)
 }
 
-/** Share of a cell's men earning at least this much, from the same lognormal the model uses. */
+/**
+ * Share of a cell's men earning at least this much, from the same pair of lognormals the
+ * Muslim model uses: a wage for most, a smaller and wider business income for the
+ * unincorporated self-employed that the BLS wage series leaves out.
+ */
 function incomeShareOf(cell: UsManCell, minIncome: number): number {
   if (cell.earners === 0 || cell.medianIncome <= 0) return 0
-  return cell.earners * (1 - normalCdf(Math.log(minIncome / cell.medianIncome) / cell.incomeSigma))
+  const above = (median: number, sigma: number) => 1 - normalCdf(Math.log(minIncome / median) / sigma)
+  const own = cell.selfEmployed
+  return (
+    cell.earners *
+    ((1 - own) * above(cell.medianIncome, cell.incomeSigma) +
+      own * above(cell.medianIncome * SELF_EMPLOYMENT.medianRatio, cell.incomeSigma + SELF_EMPLOYMENT.sigmaExtra))
+  )
 }
