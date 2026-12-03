@@ -44,6 +44,7 @@ import {
   type PracticeRates,
   type Sect,
 } from '../data/religion'
+import { SELF_EMPLOYMENT, UNINCORPORATED_RATE } from '../data/selfEmployment'
 import { rakeRates, rakeWeights, type Margin } from './rake'
 import { logit, normalCdf, sigmoid } from './stats'
 
@@ -88,10 +89,19 @@ export interface Cell {
   earners: number
   /** Median annual earnings from education, age and sex, before ethnicity and region. */
   baseMedianIncome: number
-  /** Median annual earnings among people with earnings. */
+  /**
+   * Median annual earnings among people with earnings, for the wage and salary ones. The BLS
+   * series behind it covers wage and salary workers only; see `selfEmployed`.
+   */
   medianIncome: number
   /** Log-normal spread of earnings among people with earnings. */
   incomeSigma: number
+  /**
+   * Share of this cell's earners who are unincorporated self-employed, and so earn from a
+   * business rather than a wage: a lower median and a much wider spread. See
+   * src/data/selfEmployment.ts for why incorporated owners are not in here.
+   */
+  selfEmployed: number
 }
 
 const SEXES: Sex[] = ['male', 'female']
@@ -110,11 +120,23 @@ export const CELLS: Cell[] = buildModel()
 /** Bay Area cells, in the same order as CELLS, summing to the realistic Bay Area population. */
 export const BAY_AREA_CELLS: Cell[] = buildBayArea(CELLS)
 
-/** Share of a cell's people earning at least `minIncome`. */
+/**
+ * Share of a cell's people earning at least `minIncome`. Two log-normals, not one: a wage for
+ * most earners, and a smaller, wider business income for the unincorporated self-employed the
+ * BLS wage series leaves out. Both scale with `medianIncome`, so the ethnicity fitting below
+ * can still move a cell's earnings by passing an adjusted median.
+ */
 export function incomeShare(cell: Cell, minIncome: number, medianIncome = cell.medianIncome): number {
   if (minIncome <= 0) return 1
   if (cell.earners === 0 || medianIncome <= 0) return 0
-  return cell.earners * (1 - normalCdf(Math.log(minIncome / medianIncome) / cell.incomeSigma))
+  const above = (median: number, sigma: number) => 1 - normalCdf(Math.log(minIncome / median) / sigma)
+  const own = cell.selfEmployed
+  const wage = own >= 1 ? 0 : (1 - own) * above(medianIncome, cell.incomeSigma)
+  const business =
+    own <= 0
+      ? 0
+      : own * above(medianIncome * SELF_EMPLOYMENT.medianRatio, cell.incomeSigma + SELF_EMPLOYMENT.sigmaExtra)
+  return cell.earners * (wage + business)
 }
 
 function buildModel(): Cell[] {
@@ -187,6 +209,7 @@ function seedCells(): Cell[] {
                   earners: 0,
                   baseMedianIncome: 0,
                   medianIncome: 0,
+                  selfEmployed: 0,
                   incomeSigma: 1,
                 })
               }
@@ -528,10 +551,13 @@ function assignEarnings(cells: Cell[], adults: Cell[]): void {
       cell.earners = cell.band.earners
       cell.baseMedianIncome = cell.medianIncome = TEEN_EARNINGS.median
       cell.incomeSigma = TEEN_EARNINGS.sigma
+      // Teenagers with jobs are not running businesses.
+      cell.selfEmployed = 0
       continue
     }
     const earnings = EARNINGS_BY_EDUCATION[cell.education!]
     cell.earners = Math.min(0.97, baseEarners(cell) * scale)
+    cell.selfEmployed = UNINCORPORATED_RATE[cell.education!]
     cell.baseMedianIncome = cell.medianIncome =
       earnings.median *
       PART_TIME_ADJUSTMENT.median *
