@@ -2,10 +2,18 @@ import type { SexFilter } from '../lib/filters'
 
 const VIEW = 1000
 const CENTER = VIEW / 2
-const MAX_RADIUS = VIEW * 0.42
-const MIN_RADIUS_FRACTION = 0.2
-/** How hard the circle shrinks as the pool narrows: 10x fewer people ≈ 70% the radius. */
-const SHRINK_EXPONENT = 0.15
+const MAX_RADIUS = VIEW * 0.46
+/**
+ * The circle shrinks as the pool narrows, but only within a band, because the box it sits in
+ * is a fixed square: radius below about 0.6 leaves more empty space than drawing, and reads as
+ * broken rather than as narrowed. A realistic search is a thousandth of the population, so the
+ * old floor of 0.2 with a 0.15 exponent put nearly every real result down at a third of the
+ * box. The narrowing is still legible here, and the icon unit ("= 100 people") carries the
+ * rest of it.
+ */
+const MIN_RADIUS_FRACTION = 0.62
+/** How hard the circle shrinks as the pool narrows: 10x fewer people ≈ 83% the radius. */
+const SHRINK_EXPONENT = 0.08
 /** Enough for 5.5M people at 10,000 per icon, so the opening circle stays full at every estimate. */
 const MAX_ICONS = 600
 const MIN_ICON_SIZE = 24
