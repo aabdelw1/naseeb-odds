@@ -256,7 +256,7 @@ describe('traits that depend on his age or his wallet', () => {
     expect(run({ age: young, traits: [id] }).share).toBeGreaterThan(run({ age: old, traits: [id] }).share)
   })
 
-  it.each(['ownsHome', 'prestigeJob', 'debtFree', 'tenCountries'])(
+  it.each(['ownsHome', 'prestigeJob', 'debtFree', 'tenCountries', 'ownsBusiness'])(
     '%s costs a high earner less, because it is expected of him',
     (id) => {
       // Owning a home on $250k is ordinary; owning one on an average wage is not.
@@ -269,6 +269,38 @@ describe('traits that depend on his age or his wallet', () => {
       expect(costOf(richer)).toBeGreaterThan(costOf(poorer))
     },
   )
+
+  it('lets a national rate shift an age curve instead of being overridden by it', () => {
+    // `byAge` used to replace the rate outright, so `generalRate` on a trait with an age curve
+    // was dead: running a business came out identical for Muslim men and for all American men.
+    const business = RARITY_TRAITS.find((t) => t.id === 'ownsBusiness')!
+    expect(business.generalRate).toBeDefined()
+    expect(business.byAge).toBeDefined()
+    for (const age of [25, 35, 50, 65]) {
+      const muslim = traitRate(business, age, 0)
+      const everyone = traitRate(business, age, 0, 'any', true)
+      expect(everyone).toBeLessThan(muslim)
+      expect(everyone / muslim).toBeCloseTo(business.generalRate! / business.rate, 6)
+    }
+  })
+
+  it('keeps a national rate exact on a trait with no age curve', () => {
+    for (const id of ['twoLanguages', 'threeLanguages']) {
+      const trait = RARITY_TRAITS.find((t) => t.id === id)!
+      expect(trait.byAge).toBeUndefined()
+      expect(traitRate(trait, 30, 0, 'any', true)).toBeCloseTo(trait.generalRate!, 10)
+    }
+  })
+
+  it('does not scale a conditional rate down for the general population', () => {
+    // Conditioning on a high wage washes out the gap between populations: a man earning $250k
+    // from a business owns it either way, so the given-income step is not shifted.
+    const business = RARITY_TRAITS.find((t) => t.id === 'ownsBusiness')!
+    expect(traitRate(business, 40, 250_000, 'any', true)).toBeCloseTo(
+      traitRate(business, 40, 250_000, 'any', false),
+      10,
+    )
+  })
 
   it('does not let a conditional rate wander outside a believable share', () => {
     for (const trait of RARITY_TRAITS) {
@@ -526,7 +558,7 @@ describe('the trait table itself', () => {
     for (const trait of RARITY_TRAITS) {
       expect(trait.rate).toBeGreaterThan(0)
       expect(trait.rate).toBeLessThan(1)
-      expect(trait.basis).toMatch(/Estimated|CDC|Pew|ISPU|Census|Gallup|quota/)
+      expect(trait.basis).toMatch(/Estimated|CDC|Pew|ISPU|Census|Gallup|BLS|quota/)
       for (const implied of trait.implies ?? []) expect(traitIds).toContain(implied)
     }
   })

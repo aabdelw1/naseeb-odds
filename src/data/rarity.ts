@@ -303,13 +303,28 @@ export const RARITY_TRAITS: RarityTrait[] = [
     id: 'ownsBusiness',
     label: 'Runs his own business',
     group: 'money',
-    rate: 0.12,
+    rate: 0.14,
+    generalRate: 0.11,
     byAge: [
-      { from: 18, rate: 0.06 },
-      { from: 30, rate: 0.13 },
-      { from: 45, rate: 0.18 },
+      { from: 18, rate: 0.05 },
+      { from: 30, rate: 0.15 },
+      { from: 45, rate: 0.21 },
     ],
-    basis: 'Estimated.',
+    givenIncome: [
+      { atLeast: 150_000, rate: 0.22 },
+      { atLeast: 250_000, rate: 0.35 },
+    ],
+    basis:
+      'BLS Spotlight on Statistics (2015 data, ages 25+): 7.0% of workers are unincorporated ' +
+      'self-employed and 4.2% own an incorporated business, about 11% together, and the rate ' +
+      'climbs with age. The Muslim rate is set above that because the population is ' +
+      'immigrant-heavy: immigrants are 18% of US business owners but 28% of "Main Street" ' +
+      'retail and food businesses (Fiscal Policy Institute), and in Nashville they are 29% of ' +
+      'Main Street owners and about 30% likelier than the US-born to run a business at all. ' +
+      'Deliberately no givenEducation step: the unincorporated rate is U-shaped in schooling ' +
+      '(10.0% below high school, 6.2% bachelor\'s, 5.2% master\'s, 9.1% professional degree), ' +
+      'so a minimum-education input cannot predict it in one direction. Income can, because ' +
+      'most men earning this much from a business are the ones who own it.',
   },
   {
     id: 'prestigeJob',
@@ -425,10 +440,16 @@ export function traitRate(
   education: MinEducation = 'any',
   general = false,
 ): number {
-  let rate = general ? (trait.generalRate ?? trait.rate) : trait.rate
-  for (const band of trait.byAge ?? []) if (age >= band.from) rate = band.rate
+  // A general rate shifts the whole age curve instead of replacing the base rate, so one trait
+  // can carry both a national level and an age shape. Replacing it meant `byAge` silently
+  // overrode `generalRate` on any trait that had both, leaving the national figure unused.
+  const level = general && trait.generalRate !== undefined ? trait.generalRate / trait.rate : 1
+  let rate = trait.rate * level
+  for (const band of trait.byAge ?? []) if (age >= band.from) rate = band.rate * level
   // What he has already said only ever makes these likelier, so take whichever is higher
-  // rather than replacing. A doctor on $250k is one fact about him, not two.
+  // rather than replacing. A doctor on $250k is one fact about him, not two. These are not
+  // scaled by `level`: conditioning on a high income washes out the difference between
+  // populations, since most men earning it that way are in the same position either way.
   for (const step of trait.givenIncome ?? []) if (income >= step.atLeast) rate = Math.max(rate, step.rate)
   const reached = EDUCATION_STEPS.indexOf(education)
   for (const step of trait.givenEducation ?? []) {
