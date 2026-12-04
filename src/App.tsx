@@ -125,9 +125,15 @@ export default function App() {
       </main>
 
       <footer className="footer">
-        <a className="learn-more" href={ABOUT_HASH}>
-          What is this? Learn more
-        </a>
+        <nav className="footer-links">
+          <a className="learn-more" href={ABOUT_HASH}>
+            What is this? Learn more
+          </a>
+          {/* The other calculator. A real navigation, not a hash view, so it is a plain link. */}
+          <a className="learn-more learn-more--aside" href="/how-rare-am-i/">
+            For the boys
+          </a>
+        </nav>
         <span>
           Estimates from Pew Research Center, ISPU American Muslim Poll (2025), US Religion Census (2020), BLS and CDC
           NHANES. Just for fun.
