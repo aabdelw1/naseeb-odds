@@ -228,7 +228,17 @@ export function FilterPanel({ filters, onChange }: Props) {
           />
         </Field>
 
-        <p className="hint">Height and education filters only count adults.</p>
+        <Field label="Work">
+          <div className="toggles">
+            <Toggle
+              label="Runs their own business"
+              checked={filters.ownsBusiness}
+              onChange={(ownsBusiness) => update({ ownsBusiness })}
+            />
+          </div>
+        </Field>
+
+        <p className="hint">Height, education and work filters only count adults.</p>
       </TabPanel>
 
       <TabPanel id="deen" current={tab}>

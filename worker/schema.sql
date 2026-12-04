@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS searches (
   height_max INTEGER NOT NULL,     -- inches; 80 means no upper limit
   min_education TEXT NOT NULL,     -- any | highSchool | someCollege | bachelors | graduate
   min_income INTEGER NOT NULL,     -- 0 means any
+  owns_business INTEGER NOT NULL DEFAULT 0,  -- 1 when "runs their own business" was required
   prays INTEGER NOT NULL,          -- 1 when "prays all 5 daily" was required
   mosque INTEGER NOT NULL,
   hijab INTEGER NOT NULL,

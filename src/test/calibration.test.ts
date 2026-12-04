@@ -17,7 +17,7 @@ import { ESTIMATE_LEVELS, ESTIMATES } from '../data/estimates'
 import { ADULT_POPULATION, ADULT_SEX_SHARE, ETHNIC_GROUPS, HEIGHT_SD, type Ethnicity } from '../data/population'
 import { CONVERTS, MOSQUE_WEEKLY, PRAYS_FIVE_DAILY, SECT_SHARES, type PracticeRates, type Sect } from '../data/religion'
 import { ALL_ETHNICITIES, ALL_NATIVITIES, countMatching, DEFAULT_FILTERS, type Filters } from '../lib/filters'
-import { UNINCORPORATED_RATE } from '../data/selfEmployment'
+import { BUSINESS_INCOME, INCORPORATED_RATE, UNINCORPORATED_RATE, ownerRate } from '../data/selfEmployment'
 import { CELLS, incomeShare } from '../lib/model'
 import { normalCdf } from '../lib/stats'
 import { expectNear } from './assertions'
@@ -214,35 +214,66 @@ describe('earnings (Pew 2017, ISPU 2025)', () => {
 describe('self-employment (BLS Spotlight on Statistics)', () => {
   const adults = CELLS.filter((c) => c.adult)
 
-  it('gives every adult a self-employed slice and no child one', () => {
-    for (const cell of adults) {
-      expect(cell.selfEmployed).toBe(UNINCORPORATED_RATE[cell.education!])
-      expect(cell.selfEmployed).toBeGreaterThan(0)
-      expect(cell.selfEmployed).toBeLessThan(0.15)
-    }
-    for (const cell of CELLS.filter((c) => !c.adult)) expect(cell.selfEmployed).toBe(0)
-  })
-
-  it('lands near the published 7% of earners overall', () => {
-    const earners = adults.reduce((s, c) => s + c.weight * c.earners, 0)
-    const own = adults.reduce((s, c) => s + c.weight * c.earners * c.selfEmployed, 0)
-    expectNear(own / earners, 0.07, 0.01, 'unincorporated self-employed')
-  })
-
   // A man in his earning years, so the thresholds below sit either side of his median rather
   // than all out in his tail. The crossover moves with the median: for a 20-year-old on a
   // quarter of this wage, $100k is already far tail, and the business half wins there too.
   const primeAge = () =>
     adults.find((c) => c.education === 'bachelors' && c.sex === 'male' && c.band.min >= 35 && c.band.min < 55)!
 
-  it('thins the six-figure middle but fattens the far tail', () => {
-    // The people BLS leaves out are the lower-earning ones: incorporated owners are already
-    // counted as wage workers. So correcting it moves the middle DOWN, while the wider spread
-    // on business income puts more men in the very top tail. A single lognormal cannot do both.
+
+  it('gives every adult both owner slices and no child one', () => {
+    for (const cell of adults) {
+      expect(cell.unincorporated).toBe(UNINCORPORATED_RATE[cell.education!])
+      expect(cell.incorporated).toBe(INCORPORATED_RATE[cell.education!])
+      expect(cell.ownsBusiness).toBeCloseTo(ownerRate(cell.education!), 12)
+      expect(cell.ownsBusiness).toBeLessThan(0.2)
+    }
+    for (const cell of CELLS.filter((c) => !c.adult)) {
+      expect(cell.unincorporated).toBe(0)
+      expect(cell.incorporated).toBe(0)
+      expect(cell.ownsBusiness).toBe(0)
+    }
+  })
+
+  it('lands near the published rates overall', () => {
+    const earners = adults.reduce((s, c) => s + c.weight * c.earners, 0)
+    const shareOf = (pick: (c: (typeof adults)[number]) => number) =>
+      adults.reduce((s, c) => s + c.weight * c.earners * pick(c), 0) / earners
+    expectNear(shareOf((c) => c.unincorporated), 0.07, 0.01, 'unincorporated')
+    expectNear(shareOf((c) => c.incorporated), 0.042, 0.015, 'incorporated')
+    expectNear(shareOf((c) => c.ownsBusiness), 0.112, 0.02, 'all business owners')
+  })
+
+  it('keeps the blended median on the published figure after carving owners out', () => {
+    // The BLS median covers employees and incorporated owners together. Pulling the latter out
+    // at 1.2x would lift the whole cell unless the employees come down to compensate, so check
+    // the three-way blend still has half the cell's earners either side of the stated median.
     const cell = primeAge()
-    const salaried = { ...cell, selfEmployed: 0 }
-    expect(incomeShare(cell, 100_000)).toBeLessThan(incomeShare(salaried, 100_000))
+    const atMedian = incomeShare(cell, cell.medianIncome) / cell.earners
+    expect(atMedian).toBeGreaterThan(0.47)
+    expect(atMedian).toBeLessThan(0.53)
+  })
+
+  it('spreads earnings wider than one wage curve, around the same median', () => {
+    // Three curves at one median is a wider distribution than one. The sole proprietors thin
+    // the lower-middle; the incorporated owners and the extra spread thicken everything above.
+    // A single lognormal cannot do both at once, which is the reason for the split.
+    const cell = primeAge()
+    const salaried = { ...cell, unincorporated: 0, incorporated: 0, ownsBusiness: 0 }
+    expect(incomeShare(cell, 40_000)).toBeLessThan(incomeShare(salaried, 40_000))
+    expect(incomeShare(cell, 150_000)).toBeGreaterThan(incomeShare(salaried, 150_000))
     expect(incomeShare(cell, 1_000_000)).toBeGreaterThan(incomeShare(salaried, 1_000_000))
+  })
+
+  it('makes the very top mostly people who work for themselves', () => {
+    // The result worth having: owners are about a ninth of earners, but most of the men right
+    // at the top. A flat owner rate across the income range would miss this entirely.
+    const cell = primeAge()
+    const ownersAbove = (at: number) =>
+      incomeShare(cell, at, cell.medianIncome, 'owners') / incomeShare(cell, at)
+    expect(ownersAbove(250_000)).toBeGreaterThan(2 * cell.ownsBusiness)
+    expect(ownersAbove(1_000_000)).toBeGreaterThan(0.5)
+    expect(ownersAbove(1_000_000)).toBeLessThanOrEqual(1)
   })
 
   it('crosses over exactly once, going up', () => {
@@ -250,7 +281,7 @@ describe('self-employment (BLS Spotlight on Statistics)', () => {
     // never flips back. If it crossed twice the discount and the spread would be fighting each
     // other rather than describing one population.
     const cell = primeAge()
-    const salaried = { ...cell, selfEmployed: 0 }
+    const salaried = { ...cell, unincorporated: 0, incorporated: 0, ownsBusiness: 0 }
     const thicker = (at: number) => incomeShare(cell, at) > incomeShare(salaried, at)
     let flips = 0
     for (let at = 20_000; at <= 2_000_000; at += 20_000) {
@@ -268,6 +299,59 @@ describe('self-employment (BLS Spotlight on Statistics)', () => {
     const base = incomeShare(cell, 100_000, cell.medianIncome)
     expect(incomeShare(cell, 100_000, cell.medianIncome * 1.5)).toBeGreaterThan(base)
     expect(incomeShare(cell, 100_000, cell.medianIncome * 0.5)).toBeLessThan(base)
+  })
+
+  it('answers the owner question jointly, not as two independent odds', () => {
+    // The point of the split. P(owner) x P(income) would be wrong in both directions at once:
+    // sole proprietors earn less than the wage they replaced and incorporated owners more, so
+    // the naive product misses low and high depending on where the bar sits.
+    const cell = primeAge()
+    const naive = (at: number) => incomeShare(cell, at) * cell.ownsBusiness
+    for (const at of [50_000, 100_000, 250_000]) {
+      const joint = incomeShare(cell, at, cell.medianIncome, 'owners')
+      expect(joint, `$${at}`).not.toBeCloseTo(naive(at), 6)
+    }
+  })
+
+  it('counts every owner when no wage is asked for', () => {
+    for (const cell of adults) {
+      expect(incomeShare(cell, 0, cell.medianIncome, 'owners')).toBeCloseTo(cell.earners * cell.ownsBusiness, 12)
+    }
+  })
+
+  it('never finds more owners above a bar than people above it', () => {
+    for (const cell of adults) {
+      for (const at of [0, 50_000, 100_000, 250_000]) {
+        const owners = incomeShare(cell, at, cell.medianIncome, 'owners')
+        const everyone = at <= 0 ? cell.earners : incomeShare(cell, at)
+        expect(owners, `$${at}`).toBeLessThanOrEqual(everyone + 1e-9)
+      }
+    }
+  })
+
+  it('finds owners over-represented at the top and under-represented in the middle', () => {
+    // Because the two kinds pull opposite ways: the incorporated tail outruns a wage, while
+    // the sole proprietors drag the middle down below their share of the workforce.
+    const cell = primeAge()
+    const ownerShareAbove = (at: number) =>
+      incomeShare(cell, at, cell.medianIncome, 'owners') / incomeShare(cell, at)
+    expect(ownerShareAbove(60_000)).toBeLessThan(cell.ownsBusiness)
+    expect(ownerShareAbove(500_000)).toBeGreaterThan(cell.ownsBusiness)
+  })
+
+  it('puts the incorporated owner above the sole proprietor at every bar', () => {
+    expect(BUSINESS_INCOME.incorporated.relativeToEmployee).toBeGreaterThan(BUSINESS_INCOME.unincorporated.relativeToEmployee)
+    const cell = primeAge()
+    const onlyKind = (kind: 'incorporated' | 'unincorporated', at: number) =>
+      incomeShare(
+        { ...cell, incorporated: kind === 'incorporated' ? 1 : 0, unincorporated: kind === 'unincorporated' ? 1 : 0 },
+        at,
+        cell.medianIncome,
+        'owners',
+      )
+    for (const at of [50_000, 100_000, 250_000]) {
+      expect(onlyKind('incorporated', at), `$${at}`).toBeGreaterThan(onlyKind('unincorporated', at))
+    }
   })
 
   it('never lets the two halves add up to more than the cell has earners', () => {
