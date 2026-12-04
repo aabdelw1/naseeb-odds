@@ -52,6 +52,8 @@ export interface Filters {
   marital: MaritalStatus[]
   /** Minimum annual personal earnings; 0 means any. */
   minIncome: number
+  /** Runs a business of his or her own, incorporated or not. Adults with earnings. */
+  ownsBusiness: boolean
   praysFiveDaily: boolean
   mosqueWeekly: boolean
   /** Applies to women only; brothers in the same search are left alone. */
@@ -74,6 +76,7 @@ export const DEFAULT_FILTERS: Filters = {
   heightMax: HEIGHT_MAX,
   marital: ALL_MARITAL_STATUSES,
   minIncome: 0,
+  ownsBusiness: false,
   praysFiveDaily: false,
   mosqueWeekly: false,
   wearsHijab: false,
@@ -101,6 +104,7 @@ export function countActive(filters: Filters): Record<FilterTab, number> {
       filters.heightMin !== HEIGHT_MIN || filters.heightMax !== HEIGHT_MAX,
       filters.minEducation !== 'any',
       filters.minIncome > 0,
+      filters.ownsBusiness,
     ]),
     deen: active([
       filters.praysFiveDaily,

@@ -44,7 +44,12 @@ export function countMatching(filters: Filters, estimate: EstimateLevel = 'reali
   const heights = heightShares(filters)
   // Height, prayer, mosque and education are only modelled for adults.
   const adultsOnly =
-    heights !== null || filters.praysFiveDaily || filters.mosqueWeekly || filters.wearsHijab || minEducationRank >= 0
+    heights !== null ||
+    filters.praysFiveDaily ||
+    filters.mosqueWeekly ||
+    filters.wearsHijab ||
+    filters.ownsBusiness ||
+    minEducationRank >= 0
 
   let count = 0
   for (const cell of cells) {
@@ -60,7 +65,17 @@ export function countMatching(filters: Filters, estimate: EstimateLevel = 'reali
 
     let share = overlap / (band.max - band.min)
     if (heights) share *= heights[cell.sex][cell.ethnicity][cell.birthplace]
-    if (filters.minIncome > 0) share *= incomeShare(cell, filters.minIncome, cell.medianIncome * earningsFactor)
+    // One call, not two. Asking for a business owner on $100k is a joint question: owners
+    // have their own earnings curves, so P(owner) x P(income) would be wrong in both
+    // directions at once. `owners` answers it from those curves directly.
+    if (filters.ownsBusiness || filters.minIncome > 0) {
+      share *= incomeShare(
+        cell,
+        filters.minIncome,
+        cell.medianIncome * earningsFactor,
+        filters.ownsBusiness ? 'owners' : 'all',
+      )
+    }
     const practices: number[] = []
     if (filters.praysFiveDaily) practices.push(practice(cell.praysFiveDaily))
     if (filters.mosqueWeekly) practices.push(practice(cell.mosqueWeekly))

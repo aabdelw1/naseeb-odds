@@ -44,7 +44,7 @@ import {
   type PracticeRates,
   type Sect,
 } from '../data/religion'
-import { SELF_EMPLOYMENT, UNINCORPORATED_RATE } from '../data/selfEmployment'
+import { BUSINESS_INCOME, INCORPORATED_RATE, UNINCORPORATED_RATE, ownerRate } from '../data/selfEmployment'
 import { rakeRates, rakeWeights, type Margin } from './rake'
 import { logit, normalCdf, sigmoid } from './stats'
 
@@ -97,11 +97,14 @@ export interface Cell {
   /** Log-normal spread of earnings among people with earnings. */
   incomeSigma: number
   /**
-   * Share of this cell's earners who are unincorporated self-employed, and so earn from a
-   * business rather than a wage: a lower median and a much wider spread. See
-   * src/data/selfEmployment.ts for why incorporated owners are not in here.
+   * Shares of this cell's earners running something of their own, split by kind because their
+   * incomes go opposite ways: the sole proprietor earns below the wage he replaced, the
+   * incorporated owner above it. See src/data/selfEmployment.ts.
    */
-  selfEmployed: number
+  unincorporated: number
+  incorporated: number
+  /** Both kinds together: the share who would say they run their own business. */
+  ownsBusiness: number
 }
 
 const SEXES: Sex[] = ['male', 'female']
@@ -120,23 +123,45 @@ export const CELLS: Cell[] = buildModel()
 /** Bay Area cells, in the same order as CELLS, summing to the realistic Bay Area population. */
 export const BAY_AREA_CELLS: Cell[] = buildBayArea(CELLS)
 
+/** Whether to count every earner, or only the ones running their own business. */
+export type EarnerKind = 'all' | 'owners'
+
 /**
- * Share of a cell's people earning at least `minIncome`. Two log-normals, not one: a wage for
- * most earners, and a smaller, wider business income for the unincorporated self-employed the
- * BLS wage series leaves out. Both scale with `medianIncome`, so the ethnicity fitting below
- * can still move a cell's earnings by passing an adjusted median.
+ * Share of a cell's people earning at least `minIncome`. Three log-normals, not one: a wage
+ * for employees, a bigger one for owners of incorporated businesses, and a smaller, wider one
+ * for sole proprietors. All scale with `medianIncome`, so the ethnicity fitting below can
+ * still move a cell's earnings by passing an adjusted median.
+ *
+ * With `only: 'owners'` this is the joint answer: the share who run a business AND clear the
+ * bar, straight from the owners' own curves. That is not P(owner) x P(income), which would be
+ * wrong in both directions at once, since the two kinds of owner sit either side of the wage
+ * they replaced.
  */
-export function incomeShare(cell: Cell, minIncome: number, medianIncome = cell.medianIncome): number {
-  if (minIncome <= 0) return 1
+export function incomeShare(
+  cell: Cell,
+  minIncome: number,
+  medianIncome = cell.medianIncome,
+  only: EarnerKind = 'all',
+): number {
+  // No income bar: everyone, or every owner. Not 1 for owners, because owning a business is
+  // itself a filter even when no wage is asked for.
+  if (minIncome <= 0) return only === 'owners' ? cell.earners * cell.ownsBusiness : 1
   if (cell.earners === 0 || medianIncome <= 0) return 0
-  const above = (median: number, sigma: number) => 1 - normalCdf(Math.log(minIncome / median) / sigma)
-  const own = cell.selfEmployed
-  const wage = own >= 1 ? 0 : (1 - own) * above(medianIncome, cell.incomeSigma)
-  const business =
-    own <= 0
-      ? 0
-      : own * above(medianIncome * SELF_EMPLOYMENT.medianRatio, cell.incomeSigma + SELF_EMPLOYMENT.sigmaExtra)
-  return cell.earners * (wage + business)
+
+  const employeeMedian = medianIncome * BUSINESS_INCOME.employeeBase
+  const above = (kind: { relativeToEmployee: number; sigmaExtra: number }) =>
+    1 -
+    normalCdf(
+      Math.log(minIncome / (employeeMedian * kind.relativeToEmployee)) / (cell.incomeSigma + kind.sigmaExtra),
+    )
+
+  const owners =
+    cell.incorporated * above(BUSINESS_INCOME.incorporated) +
+    cell.unincorporated * above(BUSINESS_INCOME.unincorporated)
+  if (only === 'owners') return cell.earners * owners
+
+  const employees = Math.max(0, 1 - cell.ownsBusiness) * above(BUSINESS_INCOME.employee)
+  return cell.earners * (employees + owners)
 }
 
 function buildModel(): Cell[] {
@@ -209,7 +234,9 @@ function seedCells(): Cell[] {
                   earners: 0,
                   baseMedianIncome: 0,
                   medianIncome: 0,
-                  selfEmployed: 0,
+                  unincorporated: 0,
+                  incorporated: 0,
+                  ownsBusiness: 0,
                   incomeSigma: 1,
                 })
               }
@@ -552,12 +579,14 @@ function assignEarnings(cells: Cell[], adults: Cell[]): void {
       cell.baseMedianIncome = cell.medianIncome = TEEN_EARNINGS.median
       cell.incomeSigma = TEEN_EARNINGS.sigma
       // Teenagers with jobs are not running businesses.
-      cell.selfEmployed = 0
+      cell.unincorporated = cell.incorporated = cell.ownsBusiness = 0
       continue
     }
     const earnings = EARNINGS_BY_EDUCATION[cell.education!]
     cell.earners = Math.min(0.97, baseEarners(cell) * scale)
-    cell.selfEmployed = UNINCORPORATED_RATE[cell.education!]
+    cell.unincorporated = UNINCORPORATED_RATE[cell.education!]
+    cell.incorporated = INCORPORATED_RATE[cell.education!]
+    cell.ownsBusiness = ownerRate(cell.education!)
     cell.baseMedianIncome = cell.medianIncome =
       earnings.median *
       PART_TIME_ADJUSTMENT.median *

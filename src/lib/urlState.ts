@@ -38,6 +38,7 @@ export function toSearchParams({ filters, estimate }: SearchState): URLSearchPar
   }
   if (filters.minEducation !== defaults.minEducation) params.set('education', filters.minEducation)
   if (filters.minIncome !== defaults.minIncome) params.set('income', String(filters.minIncome))
+  if (filters.ownsBusiness) params.set('biz', '1')
   if (filters.praysFiveDaily) params.set('prays', '1')
   if (filters.mosqueWeekly) params.set('mosque', '1')
   if (filters.wearsHijab) params.set('hijab', '1')
@@ -60,6 +61,7 @@ export function fromSearchParams(params: URLSearchParams): SearchState {
   filters.minEducation = oneOf(params.get('education'), EDUCATION_STEPS) ?? filters.minEducation
   const income = Number(params.get('income'))
   if (INCOME_STEPS.includes(income)) filters.minIncome = income
+  filters.ownsBusiness = params.get('biz') === '1'
   filters.praysFiveDaily = params.get('prays') === '1'
   filters.mosqueWeekly = params.get('mosque') === '1'
   filters.wearsHijab = params.get('hijab') === '1'

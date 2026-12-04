@@ -51,7 +51,52 @@ export const UNINCORPORATED_RATE: Record<EducationLevel, number> = {
 }
 
 /**
- * How unincorporated self-employment income differs from the wage it replaces: a third lower
- * at the median, and a wider lognormal spread, added to the cell's wage sigma.
+ * Share of a cell's EARNERS who own an INCORPORATED business, by schooling. The mirror image
+ * of the rates above: this one climbs with education, because it is the doctor with her own
+ * practice, the lawyer with a firm, the man who put his company on paper. BLS 2015 gives 4.2%
+ * overall, 2.1% below high school, 8.4% for doctorates and 12.2% for professional degrees.
+ * The graduate figure blends master's (much lower, and the bulk of that bucket) with those.
  */
-export const SELF_EMPLOYMENT = { medianRatio: 0.67, sigmaExtra: 0.25 }
+export const INCORPORATED_RATE: Record<EducationLevel, number> = {
+  lessThanHighSchool: 0.021,
+  highSchool: 0.032,
+  someCollege: 0.04,
+  bachelors: 0.05,
+  graduate: 0.075,
+}
+
+/** Everyone running something of their own: both kinds together, about 11% of earners. */
+export function ownerRate(education: EducationLevel): number {
+  return UNINCORPORATED_RATE[education] + INCORPORATED_RATE[education]
+}
+
+/**
+ * How each kind of business income differs from the wage it replaces: a median multiplier and
+ * extra lognormal spread on top of the cell's wage sigma.
+ *
+ * The two go opposite ways, which is the whole reason they are modelled apart. Lumping them
+ * together as one "business owner" income would put the sole proprietor and the surgeon with a
+ * practice at the same median and lose the thing that makes the question interesting.
+ *
+ * `employee` is not 1: the BLS median covers employees AND incorporated owners together, since
+ * BLS classes the latter as wage and salary workers. Carving the better-paid ones out at 1.2x
+ * would drag the whole cell up unless what is left comes down to compensate. Incorporated
+ * owners are about 4.5% of that combined group, so the correction is about a percent. There is
+ * a test that the blend still lands on the published median.
+ */
+export const BUSINESS_INCOME = {
+  /**
+   * The employee median, as a fraction of the cell's published median. Not 1, and not a
+   * source figure: it is the correction described above, chosen so the three curves together
+   * still put half the cell's earners either side of the published median. A test holds it
+   * there, so change it only if that test says to.
+   */
+  employeeBase: 0.985,
+  /** Both ratios are relative to EMPLOYEES, which is how the sources state them. */
+  employee: { relativeToEmployee: 1, sigmaExtra: 0 },
+  incorporated: { relativeToEmployee: 1.2, sigmaExtra: 0.15 },
+  unincorporated: { relativeToEmployee: 0.67, sigmaExtra: 0.25 },
+}
+
+/** Kept as the old name so nothing that only cares about sole proprietors has to change. */
+export const SELF_EMPLOYMENT = BUSINESS_INCOME.unincorporated
