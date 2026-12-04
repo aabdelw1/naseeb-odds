@@ -813,6 +813,27 @@ body {
   color: var(--gold);
 }
 
+/* The two footer links sit side by side, and wrap onto their own lines on a narrow phone. */
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/*
+ * The second link leaves for the other calculator rather than opening the FAQ in place, so it
+ * carries the accent to read as somewhere to go, not more to read.
+ */
+.learn-more--aside {
+  color: var(--accent);
+}
+
+.learn-more--aside:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 /*
  * The about and FAQ text is a second view, opened from Learn more. This stylesheet loads in the
  * head, so the text is hidden before anything paints; waiting for the app to hide it showed the
