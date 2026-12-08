@@ -21,6 +21,7 @@ import {
   FEMALE_EARNINGS,
   PART_TIME_ADJUSTMENT,
   TEEN_EARNINGS,
+  TOP_TAIL,
 } from '../data/earnings'
 import { ESTIMATES } from '../data/estimates'
 import {
@@ -123,6 +124,17 @@ export const CELLS: Cell[] = buildModel()
 /** Bay Area cells, in the same order as CELLS, summing to the realistic Bay Area population. */
 export const BAY_AREA_CELLS: Cell[] = buildBayArea(CELLS)
 
+/**
+ * Share above `at` for one earnings curve: a log-normal through the body, a Pareto tail above
+ * TOP_TAIL.from. The tail is pinned to the log-normal's own value at the crossover, so the two
+ * meet without a step and the result stays monotonic. See src/data/earnings.ts for why.
+ */
+export function curveAbove(at: number, median: number, sigma: number, alpha: number): number {
+  const logNormalAbove = (x: number) => 1 - normalCdf(Math.log(x / median) / sigma)
+  if (at <= TOP_TAIL.from) return logNormalAbove(at)
+  return logNormalAbove(TOP_TAIL.from) * Math.pow(at / TOP_TAIL.from, -alpha)
+}
+
 /** Whether to count every earner, or only the ones running their own business. */
 export type EarnerKind = 'all' | 'owners'
 
@@ -149,18 +161,17 @@ export function incomeShare(
   if (cell.earners === 0 || medianIncome <= 0) return 0
 
   const employeeMedian = medianIncome * BUSINESS_INCOME.employeeBase
-  const above = (kind: { relativeToEmployee: number; sigmaExtra: number }) =>
-    1 -
-    normalCdf(
-      Math.log(minIncome / (employeeMedian * kind.relativeToEmployee)) / (cell.incomeSigma + kind.sigmaExtra),
-    )
+  // Each kind gets its own tail index: a salary is capped by what a firm will pay one person,
+  // business income is a share of profit and is not. That gap is what puts owners at the top.
+  const above = (kind: { relativeToEmployee: number; sigmaExtra: number }, alpha: number) =>
+    curveAbove(minIncome, employeeMedian * kind.relativeToEmployee, cell.incomeSigma + kind.sigmaExtra, alpha)
 
   const owners =
-    cell.incorporated * above(BUSINESS_INCOME.incorporated) +
-    cell.unincorporated * above(BUSINESS_INCOME.unincorporated)
+    cell.incorporated * above(BUSINESS_INCOME.incorporated, TOP_TAIL.owner) +
+    cell.unincorporated * above(BUSINESS_INCOME.unincorporated, TOP_TAIL.owner)
   if (only === 'owners') return cell.earners * owners
 
-  const employees = Math.max(0, 1 - cell.ownsBusiness) * above(BUSINESS_INCOME.employee)
+  const employees = Math.max(0, 1 - cell.ownsBusiness) * above(BUSINESS_INCOME.employee, TOP_TAIL.employee)
   return cell.earners * (employees + owners)
 }
 

@@ -4,6 +4,7 @@ import {
   EARNINGS_BY_EDUCATION,
   EMPLOYMENT_BY_EDUCATION,
   PART_TIME_ADJUSTMENT,
+  TOP_TAIL,
 } from '../data/earnings'
 import type { MaritalStatus } from '../data/population'
 import {
@@ -18,6 +19,7 @@ import {
   US_RETIRED_EARNERS,
 } from '../data/usMen'
 import { BUSINESS_INCOME, INCORPORATED_RATE, UNINCORPORATED_RATE, ownerRate } from '../data/selfEmployment'
+import { curveAbove } from './model'
 import { normalCdf } from './stats'
 
 // Every adult man in America, as a small set of cells: age band by education by marital status.
@@ -147,15 +149,12 @@ export function countUsMen(query: UsMenQuery): number {
 function incomeShareOf(cell: UsManCell, minIncome: number): number {
   if (cell.earners === 0 || cell.medianIncome <= 0) return 0
   const employeeMedian = cell.medianIncome * BUSINESS_INCOME.employeeBase
-  const above = (kind: { relativeToEmployee: number; sigmaExtra: number }) =>
-    1 -
-    normalCdf(
-      Math.log(minIncome / (employeeMedian * kind.relativeToEmployee)) / (cell.incomeSigma + kind.sigmaExtra),
-    )
+  const above = (kind: { relativeToEmployee: number; sigmaExtra: number }, alpha: number) =>
+    curveAbove(minIncome, employeeMedian * kind.relativeToEmployee, cell.incomeSigma + kind.sigmaExtra, alpha)
   return (
     cell.earners *
-    (Math.max(0, 1 - cell.ownsBusiness) * above(BUSINESS_INCOME.employee) +
-      cell.incorporated * above(BUSINESS_INCOME.incorporated) +
-      cell.unincorporated * above(BUSINESS_INCOME.unincorporated))
+    (Math.max(0, 1 - cell.ownsBusiness) * above(BUSINESS_INCOME.employee, TOP_TAIL.employee) +
+      cell.incorporated * above(BUSINESS_INCOME.incorporated, TOP_TAIL.owner) +
+      cell.unincorporated * above(BUSINESS_INCOME.unincorporated, TOP_TAIL.owner))
   )
 }
