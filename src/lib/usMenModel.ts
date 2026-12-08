@@ -1,6 +1,7 @@
 import { EDUCATION_LEVELS, type EducationLevel } from '../data/background'
 import {
   EARNINGS_AGE_PROFILE,
+  EARNINGS_AGE_SPREAD,
   EARNINGS_BY_EDUCATION,
   EMPLOYMENT_BY_EDUCATION,
   PART_TIME_ADJUSTMENT,
@@ -64,6 +65,8 @@ function buildUsMen(): UsManCell[] {
     const maritalMix = maritalFor(band.min)
     const ageFactor = EARNINGS_AGE_PROFILE.brackets.find((bracket) => band.min < bracket.belowAge)?.factor ??
       EARNINGS_AGE_PROFILE.otherwise
+    const ageSpread = EARNINGS_AGE_SPREAD.brackets.find((bracket) => band.min < bracket.belowAge)?.extra ??
+      EARNINGS_AGE_SPREAD.otherwise
 
     for (const education of EDUCATION_LEVELS) {
       const earnings = EARNINGS_BY_EDUCATION[education]
@@ -84,7 +87,7 @@ function buildUsMen(): UsManCell[] {
             (band.min >= 65 ? US_RETIRED_EARNERS : 1),
           medianIncome:
             earnings.median * PART_TIME_ADJUSTMENT.median * US_MALE_EARNINGS_PREMIUM * ageFactor,
-          incomeSigma: earnings.sigma + PART_TIME_ADJUSTMENT.sigma,
+          incomeSigma: earnings.sigma + PART_TIME_ADJUSTMENT.sigma + ageSpread,
           unincorporated: UNINCORPORATED_RATE[education],
           incorporated: INCORPORATED_RATE[education],
           ownsBusiness: ownerRate(education),

@@ -213,6 +213,83 @@ describe('earnings (Pew 2017, ISPU 2025)', () => {
   })
 })
 
+describe('earnings by age (BLS Q3 2026)', () => {
+  const maleCells = CELLS.filter((c) => c.adult && c.sex === 'male')
+  const inBand = (lo: number, hi: number) => maleCells.filter((c) => c.band.max > lo && c.band.min <= hi)
+
+  /** Median earnings among male earners in an age range, by bisection on the model itself. */
+  function medianEarnings(lo: number, hi: number): number {
+    const cells = inBand(lo, hi)
+    const earners = cells.reduce((s, c) => s + c.weight * c.earners, 0)
+    const above = (at: number) => cells.reduce((s, c) => s + c.weight * incomeShare(c, at), 0)
+    let low = 1_000
+    let high = 2_000_000
+    for (let i = 0; i < 60; i++) {
+      const mid = (low + high) / 2
+      if (above(mid) > earners / 2) low = mid
+      else high = mid
+    }
+    return (low + high) / 2
+  }
+
+  it('has men 45-54 out-earning men 25-34 by the published ratio', () => {
+    // BLS Q3 2026 medians for men: $1,228 a week at 25-34 against $1,563 at 45-54. The LEVELS
+    // are not comparable, since BLS counts full-time workers only and this model counts
+    // everyone with earnings, but the ratio is.
+    const ratio = medianEarnings(45, 54) / medianEarnings(25, 34)
+    expectNear(ratio, 1563 / 1228, 0.04, '45-54 over 25-34')
+  })
+
+  it('pays most in the middle of a career, not at either end', () => {
+    const young = medianEarnings(22, 27)
+    const prime = medianEarnings(45, 54)
+    const old = medianEarnings(65, 90)
+    expect(young).toBeLessThan(prime)
+    expect(old).toBeLessThan(prime)
+  })
+
+  it('spreads earnings wider as men get older', () => {
+    // Not just a higher median: two men who left school together earn nearly the same, and
+    // thirty years later they do not. Without this the model moved every age up in lockstep.
+    const sigmaAt = (lo: number, hi: number) => {
+      const cells = inBand(lo, hi)
+      const weight = cells.reduce((s, c) => s + c.weight, 0)
+      return cells.reduce((s, c) => s + c.weight * c.incomeSigma, 0) / weight
+    }
+    expect(sigmaAt(22, 27)).toBeLessThan(sigmaAt(35, 44))
+    expect(sigmaAt(35, 44)).toBeLessThan(sigmaAt(55, 64))
+  })
+
+  it('makes the gap between a young man and an older one widen with the bar', () => {
+    // The defect this fixes. Scaling only the median moved everyone up together, so the age
+    // mix of men over $500k was almost the same as over $100k, and a 50-year-old was barely
+    // likelier than a 30-year-old to clear either. Earnings fan out, so the gap must grow.
+    const shareOver = (lo: number, hi: number, at: number) => {
+      const cells = inBand(lo, hi)
+      const weight = cells.reduce((s, c) => s + c.weight, 0)
+      return cells.reduce((s, c) => s + c.weight * incomeShare(c, at), 0) / weight
+    }
+    const gapAt = (at: number) => shareOver(48, 52, at) / shareOver(28, 32, at)
+    const hundred = gapAt(100_000)
+    const quarter = gapAt(250_000)
+    const half = gapAt(500_000)
+    expect(hundred).toBeGreaterThan(1.2)
+    expect(quarter).toBeGreaterThan(hundred)
+    expect(half).toBeGreaterThan(quarter)
+    expect(half).toBeGreaterThan(1.8)
+  })
+
+  it('leaves the very top older than the merely well paid', () => {
+    const underThirty = (at: number) => {
+      const all = maleCells.filter((c) => c.band.min < 65)
+      const young = all.filter((c) => c.band.max <= 30)
+      const total = all.reduce((s, c) => s + c.weight * incomeShare(c, at), 0)
+      return young.reduce((s, c) => s + c.weight * incomeShare(c, at), 0) / total
+    }
+    expect(underThirty(500_000)).toBeLessThan(underThirty(100_000))
+  })
+})
+
 describe('self-employment (BLS Spotlight on Statistics)', () => {
   const adults = CELLS.filter((c) => c.adult)
 
