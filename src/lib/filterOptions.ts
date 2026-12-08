@@ -30,8 +30,16 @@ export const ALL_SECTS: Sect[] = ['sunni', 'shia', 'justMuslim', 'other']
 
 export const ALL_NATIVITIES: Nativity[] = ['immigrant', 'secondGen', 'thirdGen']
 
-/** Slider stops for minimum income; 0 means any. */
-export const INCOME_STEPS = [0, 25_000, 50_000, 75_000, 100_000, 150_000, 200_000, 250_000]
+/**
+ * Slider stops for minimum income; 0 means any.
+ *
+ * It stops at $500k on purpose. The two stops above $250k only became honest once the model
+ * grew a Pareto tail (src/data/earnings.ts), and $500k is the last one with a published
+ * figure behind it: IRS SOI puts 1.6% of returns at or above that AGI. Further stops would
+ * rest on the tail index alone, which is reasoned rather than sourced, so the slider would
+ * be offering a precision the model does not have. It is also a marriage calculator.
+ */
+export const INCOME_STEPS = [0, 25_000, 50_000, 75_000, 100_000, 150_000, 200_000, 250_000, 400_000, 500_000]
 
 export const EDUCATION_STEPS: MinEducation[] = ['any', 'highSchool', 'someCollege', 'bachelors', 'graduate']
 

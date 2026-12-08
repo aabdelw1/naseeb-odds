@@ -18,7 +18,9 @@ import { ADULT_POPULATION, ADULT_SEX_SHARE, ETHNIC_GROUPS, HEIGHT_SD, type Ethni
 import { CONVERTS, MOSQUE_WEEKLY, PRAYS_FIVE_DAILY, SECT_SHARES, type PracticeRates, type Sect } from '../data/religion'
 import { ALL_ETHNICITIES, ALL_NATIVITIES, countMatching, DEFAULT_FILTERS, type Filters } from '../lib/filters'
 import { BUSINESS_INCOME, INCORPORATED_RATE, UNINCORPORATED_RATE, ownerRate } from '../data/selfEmployment'
-import { CELLS, incomeShare } from '../lib/model'
+import { CELLS, curveAbove, incomeShare } from '../lib/model'
+import { countUsMen } from '../lib/usMenModel'
+import { TOP_TAIL } from '../data/earnings'
 import { normalCdf } from '../lib/stats'
 import { expectNear } from './assertions'
 import { count, share, shareExcluding } from './helpers'
@@ -265,15 +267,22 @@ describe('self-employment (BLS Spotlight on Statistics)', () => {
     expect(incomeShare(cell, 1_000_000)).toBeGreaterThan(incomeShare(salaried, 1_000_000))
   })
 
-  it('makes the very top mostly people who work for themselves', () => {
-    // The result worth having: owners are about a ninth of earners, but most of the men right
-    // at the top. A flat owner rate across the income range would miss this entirely.
+  it('tilts the top further toward people who work for themselves, all the way up', () => {
+    // Owners are about a ninth of earners and a third of those clearing half a million. The
+    // old version said 77% at $1M, but only because the employee curve had no tail and simply
+    // vanished up there. With both curves on a power law it is the GAP between their indexes
+    // that tilts the top, which is slower and does not run away.
     const cell = primeAge()
     const ownersAbove = (at: number) =>
       incomeShare(cell, at, cell.medianIncome, 'owners') / incomeShare(cell, at)
-    expect(ownersAbove(250_000)).toBeGreaterThan(2 * cell.ownsBusiness)
-    expect(ownersAbove(1_000_000)).toBeGreaterThan(0.5)
-    expect(ownersAbove(1_000_000)).toBeLessThanOrEqual(1)
+    let previous = cell.ownsBusiness
+    for (const at of [100_000, 250_000, 500_000, 1_000_000, 5_000_000]) {
+      const share = ownersAbove(at)
+      expect(share, `$${at}`).toBeGreaterThan(previous)
+      expect(share, `$${at}`).toBeLessThanOrEqual(1)
+      previous = share
+    }
+    expect(ownersAbove(500_000)).toBeGreaterThan(2.5 * cell.ownsBusiness)
   })
 
   it('crosses over exactly once, going up', () => {
@@ -358,6 +367,89 @@ describe('self-employment (BLS Spotlight on Statistics)', () => {
     for (const cell of adults) {
       expect(incomeShare(cell, 1)).toBeLessThanOrEqual(cell.earners + 1e-9)
       expect(incomeShare(cell, 100_000)).toBeLessThanOrEqual(cell.earners + 1e-9)
+    }
+  })
+})
+
+describe('the top of the distribution (IRS SOI, and the shape of a power law)', () => {
+  const usAt = (minIncome: number) =>
+    countUsMen({ ageMin: 25, ageMax: 64, heightMin: null, minEducationRank: 0, minIncome, marital: null })
+
+  it('thins by a near-constant factor per doubling, instead of accelerating', () => {
+    // The whole point. A log-normal gets steeper and steeper out in the tail: this model used
+    // to thin 8.4x from $250k to $500k, then 13.5x, 18.9x, 25.3x. A power law thins by the
+    // same factor every time. The mixture drifts a little, because the fatter owner curve
+    // slowly takes over, but it must not keep accelerating.
+    const bars = [250_000, 500_000, 1_000_000, 2_000_000, 4_000_000, 8_000_000]
+    const ratios: number[] = []
+    for (let i = 1; i < bars.length; i++) ratios.push(usAt(bars[i - 1]) / usAt(bars[i]))
+    for (const [i, ratio] of ratios.entries()) {
+      expect(ratio, `doubling ${i}`).toBeGreaterThan(2)
+      expect(ratio, `doubling ${i}`).toBeLessThan(6)
+    }
+    // Settling down, not running away: each step no steeper than the one before it.
+    for (let i = 1; i < ratios.length; i++) {
+      expect(ratios[i], `doubling ${i} vs ${i - 1}`).toBeLessThanOrEqual(ratios[i - 1] + 0.01)
+    }
+  })
+
+  it('joins the log-normal without a step at the crossover', () => {
+    const median = 80_000
+    const sigma = 0.7
+    const justBelow = curveAbove(TOP_TAIL.from - 1, median, sigma, TOP_TAIL.employee)
+    const atPoint = curveAbove(TOP_TAIL.from, median, sigma, TOP_TAIL.employee)
+    const justAbove = curveAbove(TOP_TAIL.from + 1, median, sigma, TOP_TAIL.employee)
+    expect(justBelow - atPoint).toBeLessThan(1e-5)
+    expect(atPoint - justAbove).toBeLessThan(1e-5)
+    expect(justBelow).toBeGreaterThan(justAbove)
+  })
+
+  it('leaves everything below the crossover exactly as it was', () => {
+    const median = 80_000
+    const sigma = 0.7
+    for (const at of [20_000, 100_000, 250_000, TOP_TAIL.from]) {
+      const plain = 1 - normalCdf(Math.log(at / median) / sigma)
+      expect(curveAbove(at, median, sigma, TOP_TAIL.employee), `$${at}`).toBeCloseTo(plain, 12)
+    }
+  })
+
+  it('never turns back upwards', () => {
+    let previous = Infinity
+    for (let at = 10_000; at <= 10_000_000; at += 10_000) {
+      const share = curveAbove(at, 80_000, 0.7, TOP_TAIL.employee)
+      expect(share).toBeLessThanOrEqual(previous)
+      previous = share
+    }
+  })
+
+  it('gives business income the fatter tail of the two', () => {
+    expect(TOP_TAIL.owner).toBeLessThan(TOP_TAIL.employee)
+    const wage = curveAbove(1_000_000, 80_000, 0.7, TOP_TAIL.employee)
+    const business = curveAbove(1_000_000, 80_000, 0.7, TOP_TAIL.owner)
+    expect(business).toBeGreaterThan(wage)
+  })
+
+  it('puts about half a percent of men over $500k', () => {
+    // IRS SOI 2023 has 1.6% of RETURNS at $500k+ of AGI. Not the same thing twice over: a
+    // joint return covers two people, and AGI carries capital income that this model has none
+    // of. Earnings alone should land well below it, but in the same world.
+    const share = usAt(500_000) / usAt(0)
+    expect(share).toBeGreaterThan(0.002)
+    expect(share).toBeLessThan(0.016)
+  })
+
+  it('finds more men at the top than the old log-normal did', () => {
+    // Not a tautology worth skipping: it is the defect the splice exists to fix, and a wrong
+    // sign on the exponent would still pass every continuity test above.
+    const cell = CELLS.filter((c) => c.adult).find(
+      (c) => c.education === 'bachelors' && c.sex === 'male' && c.band.min >= 35 && c.band.min < 55,
+    )!
+    const logNormalOnly = (at: number) =>
+      1 - normalCdf(Math.log(at / (cell.medianIncome * 0.985)) / cell.incomeSigma)
+    for (const at of [500_000, 1_000_000]) {
+      expect(curveAbove(at, cell.medianIncome * 0.985, cell.incomeSigma, TOP_TAIL.employee), `$${at}`).toBeGreaterThan(
+        logNormalOnly(at),
+      )
     }
   })
 })
