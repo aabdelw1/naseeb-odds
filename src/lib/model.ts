@@ -15,6 +15,7 @@ import {
 import { BAY_AREA } from '../data/bayArea'
 import {
   EARNINGS_AGE_PROFILE,
+  EARNINGS_AGE_SPREAD,
   EARNINGS_BY_EDUCATION,
   EMPLOYED_SHARE,
   EMPLOYMENT_BY_EDUCATION,
@@ -574,6 +575,11 @@ function earningsAgeFactor(band: AgeBand): number {
   return EARNINGS_AGE_PROFILE.brackets.find((b) => band.min < b.belowAge)?.factor ?? EARNINGS_AGE_PROFILE.otherwise
 }
 
+/** Earnings fan out with age as well as rising, so sigma moves with the band too. */
+function earningsAgeSpread(band: AgeBand): number {
+  return EARNINGS_AGE_SPREAD.brackets.find((b) => band.min < b.belowAge)?.extra ?? EARNINGS_AGE_SPREAD.otherwise
+}
+
 /**
  * Earnings from education (BLS medians and spread), age and sex. The chance of having
  * earnings follows age, sex and education, scaled to Pew's 60% of adults working.
@@ -603,7 +609,7 @@ function assignEarnings(cells: Cell[], adults: Cell[]): void {
       PART_TIME_ADJUSTMENT.median *
       earningsAgeFactor(cell.band) *
       (cell.sex === 'female' ? FEMALE_EARNINGS.median : 1)
-    cell.incomeSigma = earnings.sigma + PART_TIME_ADJUSTMENT.sigma
+    cell.incomeSigma = earnings.sigma + PART_TIME_ADJUSTMENT.sigma + earningsAgeSpread(cell.band)
   }
 }
 

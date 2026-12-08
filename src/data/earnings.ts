@@ -20,17 +20,53 @@ export const EARNINGS_BY_EDUCATION: Record<EducationLevel, { median: number; sig
 /** Approximated: part-time workers lower the median and widen the spread vs. full-time-only figures. */
 export const PART_TIME_ADJUSTMENT = { median: 0.9, sigma: 0.15 }
 
-/** Approximated earnings by age relative to peak years. Youngest first; later ages use `otherwise`. */
+/**
+ * Earnings by age, as a multiplier on the all-ages median for the same education. Youngest
+ * first; later ages use `otherwise`.
+ *
+ * Anchored on BLS Q3 2026 medians for men: $1,228 a week at 25-34 against $1,563 at 45-54, a
+ * ratio of 1.27. The prime-age factors are above 1 because this multiplies an ALL-AGES median,
+ * which the young and the retired drag below what a man in his forties actually earns.
+ *
+ * The shape in between is still approximated; only the 25-34 against 45-54 ratio is pinned,
+ * and there is a test holding the model to it.
+ */
 export const EARNINGS_AGE_PROFILE = {
   brackets: [
     { belowAge: 22, factor: 0.45 },
     { belowAge: 25, factor: 0.65 },
-    { belowAge: 30, factor: 0.8 },
-    { belowAge: 35, factor: 0.92 },
+    { belowAge: 30, factor: 0.76 },
+    { belowAge: 35, factor: 0.875 },
     { belowAge: 55, factor: 1 },
     { belowAge: 65, factor: 0.97 },
   ],
   otherwise: 0.85,
+}
+
+/**
+ * Extra log-normal spread by age, added to a cell's sigma.
+ *
+ * Earnings do not just rise with age, they FAN OUT. Two men leaving school together earn
+ * nearly the same thing; thirty years later one made partner and the other did not. Scaling
+ * only the median, as this model did, moves everyone up in lockstep and cannot produce that.
+ *
+ * It showed plainly at the top. The age mix of men over $500k was almost identical to the mix
+ * over $100k (11% under 30 either way), and a 50-year-old was only 1.5x likelier than a
+ * 30-year-old to clear half a million, when the gap should widen sharply with the bar.
+ *
+ * Reasoned, not published. Rising within-cohort earnings dispersion is a standard finding, but
+ * BLS does not publish a percentile spread by age, so these are chosen for a believable shape
+ * and deliberately kept small. They move WHO is at the top, not how many people are there.
+ */
+export const EARNINGS_AGE_SPREAD = {
+  brackets: [
+    { belowAge: 25, extra: -0.1 },
+    { belowAge: 30, extra: -0.07 },
+    { belowAge: 35, extra: -0.04 },
+    { belowAge: 45, extra: 0 },
+    { belowAge: 55, extra: 0.03 },
+  ],
+  otherwise: 0.05,
 }
 
 /** Approximated: women's share with earnings and median earnings, relative to men's. */
