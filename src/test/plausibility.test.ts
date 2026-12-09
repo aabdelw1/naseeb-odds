@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { ALL_ETHNICITIES, EDUCATION_STEPS, INCOME_STEPS, type Filters } from '../lib/filters'
+import {
+  ALL_ETHNICITIES,
+  ALL_MARITAL_STATUSES,
+  countMatching,
+  DEFAULT_FILTERS,
+  EDUCATION_STEPS,
+  INCOME_STEPS,
+  type Filters,
+} from '../lib/filters'
 import { count, pct, share } from './helpers'
 
 // Relationships between traits that must hold for combined filters to make sense. None
@@ -322,4 +330,37 @@ describe('realistic searches', () => {
       }
     })
   }
+})
+
+// The rest of this file counts adults, because `count` pins the age floor to 18. These check
+// what the app itself does, where the age slider starts at 0 and children are in the count.
+describe('the age slider wide open, as the app opens it', () => {
+  const asShown = (filters: Partial<Filters> = {}) => countMatching({ ...DEFAULT_FILTERS, ...filters })
+  const adultsOnly = (filters: Partial<Filters> = {}) => countMatching({ ...DEFAULT_FILTERS, ...filters, ageMin: 18 })
+
+  it('leaves children out as soon as marital status is narrowed', () => {
+    // Every child is seeded never-married, so counting them would put 1.7M under-18s in the
+    // answer to "how many have never married" and make it 60.8% of everyone rather than 23.2%.
+    for (const status of ALL_MARITAL_STATUSES) {
+      const shown = asShown({ marital: [status] })
+      expect(shown, `${status}: ${shown} with children, ${adultsOnly({ marital: [status] })} without`).toBe(
+        adultsOnly({ marital: [status] }),
+      )
+    }
+  })
+
+  it('keeps children in the count until something asks about adults', () => {
+    // The headline number is every Muslim in America, so an unfiltered search must not shrink.
+    expect(asShown()).toBeGreaterThan(adultsOnly())
+    expect(asShown({ marital: ALL_MARITAL_STATUSES })).toBe(asShown())
+  })
+
+  it('never-married adults are a quarter of everyone, not two thirds', () => {
+    const shown = asShown({ marital: ['neverMarried'] }) / asShown()
+    expect(shown, `${pct(shown)} of all Muslims`).toBeLessThan(0.3)
+    // ...and a bit over a third of adults, near Pew's 2017 figure for Muslim adults.
+    const ofAdults = adultsOnly({ marital: ['neverMarried'] }) / adultsOnly()
+    expect(ofAdults, `${pct(ofAdults)} of adults`).toBeGreaterThan(0.3)
+    expect(ofAdults, `${pct(ofAdults)} of adults`).toBeLessThan(0.42)
+  })
 })
