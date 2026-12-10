@@ -108,11 +108,18 @@ body {
   grid-auto-flow: column;
   background: var(--bg);
   border-radius: 10px;
-  padding: 4px;
-  gap: 4px;
+  padding: var(--slide-pad);
+  gap: var(--slide-gap);
+}
+
+.segmented::before {
+  background: var(--accent);
 }
 
 .segmented button {
+  position: relative;
+  /* Above the sliding highlight, which is .segmented::before. */
+  z-index: 1;
   border: 0;
   border-radius: 7px;
   padding: 9px 4px;
@@ -128,8 +135,13 @@ body {
   color: var(--text);
 }
 
+/* A hint under the cursor, so the row answers before the highlight is sent for. */
+.segmented button:not(.is-active):hover {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+/* The highlight behind it carries the fill now; this only darkens the label to sit on it. */
 .segmented button.is-active {
-  background: var(--accent);
   color: #10231d;
   font-weight: 600;
 }
@@ -163,16 +175,66 @@ body {
   color: var(--text);
 }
 
+/*
+ * A row of equal choices with one highlight that slides between them, shared by the filter tabs
+ * and every segmented control. The highlight is a single element, so changing choice moves it
+ * rather than blinking it off one button and on at the next.
+ *
+ * Its place comes from --slide-index, and the track's shape from --slide-count, both set in the
+ * component that owns the row. Nothing is measured: the grid and the highlight divide the same
+ * track by the same rule, so they cannot fall out of step at any width.
+ */
+.tabs,
+.segmented {
+  --slide-count: 3;
+  --slide-gap: 4px;
+  --slide-pad: 4px;
+  position: relative;
+}
+
+.tabs::before,
+.segmented::before {
+  content: '';
+  /* The `*` reset above does not reach pseudo-elements. Without this a bordered highlight sits
+     2px wide of its column and drifts 2px further along the row at every step. */
+  box-sizing: border-box;
+  position: absolute;
+  top: var(--slide-pad);
+  left: var(--slide-pad);
+  width: calc((100% - 2 * var(--slide-pad) - (var(--slide-count) - 1) * var(--slide-gap)) / var(--slide-count));
+  height: calc(100% - 2 * var(--slide-pad));
+  border-radius: 7px;
+  /* One step is the highlight's own width plus the gap it has to cross. */
+  transform: translateX(calc(var(--slide-index, 0) * (100% + var(--slide-gap))));
+  /* Overshoots a touch and settles, so it reads as travelling rather than teleporting. */
+  transition: transform 300ms cubic-bezier(0.33, 1.2, 0.5, 1);
+}
+
+/* Nothing is chosen, so there is nothing to point at. */
+.tabs[data-pill='off']::before,
+.segmented[data-pill='off']::before {
+  opacity: 0;
+}
+
 .tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  padding: 4px;
+  grid-template-columns: repeat(var(--slide-count), 1fr);
+  gap: var(--slide-gap);
+  padding: var(--slide-pad);
   border-radius: 10px;
   background: var(--bg);
 }
 
+/* The tabs' highlight reads as a raised panel; the segmented ones are filled in accent. */
+.tabs::before {
+  border: 1px solid var(--panel-border);
+  background: var(--panel);
+}
+
 .tab {
+  position: relative;
+  /* Above the sliding pill, which is .tabs::before. */
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -193,9 +255,13 @@ body {
   color: var(--text);
 }
 
+/* A hint under the cursor, so the tabs answer before the pill is sent for. */
+.tab:not([aria-selected='true']):not(.is-disabled):hover {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+/* The pill behind it carries the border and the fill now; this only lifts the label. */
 .tab[aria-selected='true'] {
-  border-color: var(--panel-border);
-  background: var(--panel);
   color: var(--text);
 }
 
@@ -401,7 +467,7 @@ body {
  * number, which is what makes five labels fit in a 320px panel.
  */
 .tabs--five {
-  grid-template-columns: repeat(5, 1fr);
+  --slide-count: 5;
 }
 
 /* Five labels need the room the panel's padding was taking. */
@@ -983,5 +1049,10 @@ body.showing-about #root {
   .person {
     transition: none;
     animation: none;
+  }
+
+  .tabs::before,
+  .segmented::before {
+    transition: none;
   }
 }

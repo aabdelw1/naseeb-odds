@@ -12,7 +12,7 @@ import {
   type Sex,
 } from '../data/population'
 import { PRACTICE_CORRELATION } from '../data/religion'
-import type { Filters, Region } from './filterOptions'
+import { ALL_MARITAL_STATUSES, type Filters, type Region } from './filterOptions'
 import { BAY_AREA_CELLS, CELLS, incomeShare } from './model'
 import { logit, normalCdf, sigmoid } from './stats'
 
@@ -42,13 +42,16 @@ export function countMatching(filters: Filters, estimate: EstimateLevel = 'reali
   const nativity = new Set(filters.nativity)
   const minEducationRank = filters.minEducation === 'any' ? -1 : EDUCATION_LEVELS.indexOf(filters.minEducation)
   const heights = heightShares(filters)
-  // Height, prayer, mosque and education are only modelled for adults.
+  // Height, prayer, mosque and education are only modelled for adults. Narrowing marital status
+  // means adults too: every child is seeded never-married, so counting them would answer a
+  // question nobody is asking. Unfiltered, they stay in, because the headline count is everyone.
   const adultsOnly =
     heights !== null ||
     filters.praysFiveDaily ||
     filters.mosqueWeekly ||
     filters.wearsHijab ||
     filters.ownsBusiness ||
+    marital.size !== ALL_MARITAL_STATUSES.length ||
     minEducationRank >= 0
 
   let count = 0

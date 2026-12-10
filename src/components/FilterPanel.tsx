@@ -114,7 +114,14 @@ export function FilterPanel({ filters, onChange }: Props) {
 
   return (
     <aside className="panel">
-      <div className="tabs" role="tablist" aria-label="Filters" onKeyDown={onTabKeyDown}>
+      {/* --slide-index tells the sliding highlight in styles.css which column to sit over. */}
+      <div
+        className="tabs"
+        role="tablist"
+        aria-label="Filters"
+        onKeyDown={onTabKeyDown}
+        style={{ '--slide-index': TABS.findIndex((t) => t.value === tab) } as CSSProperties}
+      >
         {TABS.map((t) => (
           <button
             key={t.value}
@@ -349,8 +356,17 @@ interface SegmentedProps<T> {
 }
 
 function Segmented<T extends string>({ label, options, value, onChange }: SegmentedProps<T>) {
+  // Where the sliding highlight sits, and how many columns it divides the row into. A value
+  // that matches no option would put it off the left end, so the row hides it instead.
+  const index = options.findIndex((option) => option.value === value)
   return (
-    <div className="segmented" role="radiogroup" aria-label={label}>
+    <div
+      className="segmented"
+      role="radiogroup"
+      aria-label={label}
+      data-pill={index < 0 ? 'off' : undefined}
+      style={{ '--slide-count': options.length, '--slide-index': Math.max(index, 0) } as CSSProperties}
+    >
       {options.map((option) => (
         <button
           key={option.value}

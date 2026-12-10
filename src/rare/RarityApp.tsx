@@ -116,7 +116,13 @@ export default function RarityApp() {
 
       <main className="layout">
         <aside className="panel">
-          <div className="tabs tabs--five" role="tablist" aria-label="What to tell it">
+          {/* --slide-index tells the sliding highlight in styles.css which column to sit over. */}
+          <div
+            className="tabs tabs--five"
+            role="tablist"
+            aria-label="What to tell it"
+            style={{ '--slide-index': TABS.findIndex((o) => o.id === tab) } as CSSProperties}
+          >
             {TABS.map((option) => (
               <button
                 key={option.id}
@@ -139,7 +145,14 @@ export default function RarityApp() {
 
           <TabPanel id="you" current={tab}>
           <Field label="Out of">
-            <div className="segmented" role="radiogroup" aria-label="Which men to count">
+            <div
+              className="segmented"
+              role="radiogroup"
+              aria-label="Which men to count"
+              style={
+                { '--slide-count': 2, '--slide-index': profile.audience === 'muslim' ? 0 : 1 } as CSSProperties
+              }
+            >
               {([
                 ['muslim', 'Muslim men'],
                 ['everyone', 'All men'],
