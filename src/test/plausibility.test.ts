@@ -5,6 +5,7 @@ import {
   countMatching,
   DEFAULT_FILTERS,
   EDUCATION_STEPS,
+  impliesAdults,
   INCOME_STEPS,
   type Filters,
 } from '../lib/filters'
@@ -362,5 +363,54 @@ describe('the age slider wide open, as the app opens it', () => {
     const ofAdults = adultsOnly({ marital: ['neverMarried'] }) / adultsOnly()
     expect(ofAdults, `${pct(ofAdults)} of adults`).toBeGreaterThan(0.3)
     expect(ofAdults, `${pct(ofAdults)} of adults`).toBeLessThan(0.42)
+  })
+})
+
+
+// The second line under the count reads "1 in 37 Muslim women aged 22-30". The pool it divides
+// by is built in App.tsx from the same rule the count uses, so these check that rule holds: get
+// it wrong and the figure is measured against people who were never in the running.
+describe('the pool the "1 in N" line divides by', () => {
+  const asApp = (filters: Partial<Filters> = {}) => countMatching({ ...DEFAULT_FILTERS, ...filters })
+
+  it('knows which searches are about adults', () => {
+    expect(impliesAdults(DEFAULT_FILTERS)).toBe(false)
+    const adultOnly: Partial<Filters>[] = [
+      { marital: ['neverMarried'] },
+      { minEducation: 'bachelors' },
+      { praysFiveDaily: true },
+      { mosqueWeekly: true },
+      { wearsHijab: true },
+      { ownsBusiness: true },
+      { heightMin: 70 },
+    ]
+    for (const patch of adultOnly) {
+      expect(impliesAdults({ ...DEFAULT_FILTERS, ...patch }), `${Object.keys(patch)[0]}`).toBe(true)
+    }
+    // Income alone does not: the model gives 15-17 year olds earnings.
+    expect(impliesAdults({ ...DEFAULT_FILTERS, minIncome: 50_000 })).toBe(false)
+  })
+
+  it('never counts the searcher against people who could not have matched', () => {
+    // The pool is sex and age only. Whenever the count drops children, the pool must too, or
+    // a search for never-married sisters is measured against girls as well.
+    const search: Partial<Filters> = { sex: 'female', marital: ['neverMarried'], praysFiveDaily: true }
+    const count = asApp(search)
+    const poolWithChildren = asApp({ sex: 'female' })
+    const poolAdultsOnly = asApp({ sex: 'female', ageMin: 18 })
+    expect(count).toBeLessThanOrEqual(poolAdultsOnly)
+    expect(poolAdultsOnly).toBeLessThan(poolWithChildren)
+  })
+
+  it('is the age range the search asked for, not every age', () => {
+    // This is the whole point: out of all Muslim men the rate is meaningless, because most of
+    // them were never candidates. Narrowing the ages has to shrink the pool a long way.
+    const everyAge = asApp({ sex: 'male' })
+    const inRange = asApp({ sex: 'male', ageMin: 25, ageMax: 35 })
+    expect(inRange).toBeLessThan(everyAge / 2)
+    // And the count itself sits inside that pool, so the rate can never exceed 1 in 1.
+    const count = asApp({ sex: 'male', ageMin: 25, ageMax: 35, minIncome: 250_000, ownsBusiness: true })
+    expect(count).toBeGreaterThan(0)
+    expect(count).toBeLessThanOrEqual(inRange)
   })
 })
