@@ -459,6 +459,13 @@ body {
   color: var(--text);
   font-size: 1.3rem;
   font-weight: 700;
+  text-wrap: balance;
+}
+
+/* The tail of the sentence, quieter so the figure still carries the line. */
+.count-rate span {
+  color: var(--muted);
+  font-weight: 600;
 }
 
 /*
