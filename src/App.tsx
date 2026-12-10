@@ -70,7 +70,13 @@ export default function App() {
     [filters.region, filters.sex, peerFrom, filters.ageMax, estimate],
   )
   // "1 in 1" is no insight, and an empty search has no rate at all.
-  const oneIn = count > 0 && peers > 0 && peers / count >= 1.5 ? formatOneIn(count / peers) : null
+  const showRate = count > 0 && peers > 0 && peers / count >= 1.5
+  // Count the rate up and down the way the headline number does. A rate is a ratio, so it is
+  // tweened through its logarithm: every frame multiplies by the same factor instead of adding
+  // the same amount. Counting 1 in 230,000 down to 1 in 37 the straight way would spend almost
+  // the whole animation in the thousands and then drop the last three digits in one frame.
+  const rate = Math.exp(useTweenedNumber(Math.log(showRate ? peers / count : 1)))
+  const oneIn = showRate ? formatOneIn(1 / rate) : null
 
   useEffect(() => {
     const settings = [...toSearchParams(initial).keys()].length
@@ -143,7 +149,14 @@ export default function App() {
             {group.full} in {place}
             {aged}
           </div>
-          {oneIn && <div className="count-rate">{oneIn} of them</div>}
+          {/* Reads on from the line above: "Muslim men in the US, aged 24-31 — 1 in 5,200 of
+              them match the rest of your search." Saying what the ratio is of, and what those
+              people did to be counted, is the whole job of this line. */}
+          {oneIn && (
+            <div className="count-rate">
+              {oneIn} of them match <span>the rest of your search</span>
+            </div>
+          )}
 
           <EstimateSwitch value={estimate} onChange={setEstimate} bayArea={bayArea} />
 
