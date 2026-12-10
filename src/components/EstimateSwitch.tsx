@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { ESTIMATE_LEVELS, ESTIMATES, type EstimateLevel } from '../data/estimates'
 
 const LABELS: Record<EstimateLevel, string> = {
@@ -16,7 +17,17 @@ interface Props {
 export function EstimateSwitch({ value, onChange, bayArea }: Props) {
   return (
     <div className="estimate">
-      <div className="segmented segmented--compact" role="radiogroup" aria-label="Estimate">
+      <div
+        className="segmented segmented--compact"
+        role="radiogroup"
+        aria-label="Estimate"
+        style={
+          {
+            '--slide-count': ESTIMATE_LEVELS.length,
+            '--slide-index': ESTIMATE_LEVELS.indexOf(value),
+          } as CSSProperties
+        }
+      >
         {ESTIMATE_LEVELS.map((level) => (
           <button
             key={level}
