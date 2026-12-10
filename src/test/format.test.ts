@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatOneIn, formatPercent } from '../lib/format'
+import { agedLabel, agedShort, formatOneIn, formatPercent } from '../lib/format'
 
 describe('formatPercent', () => {
   it('keeps three significant figures, however small the share', () => {
@@ -35,5 +35,35 @@ describe('formatOneIn', () => {
     const ns = shares.map((share) => Number(formatOneIn(share).slice(5).split(',').join('')))
     expect(ns).toEqual([...ns].sort((a, b) => a - b))
     expect(new Set(ns).size, `${ns}`).toBe(ns.length)
+  })
+})
+
+describe('agedLabel', () => {
+  const label = (from: number, to: number) => agedLabel(from, to, 0, 90)
+  const short = (from: number, to: number) => agedShort(from, to, 0, 90)
+
+  it('says nothing when the pool is every age', () => {
+    // The count line already reads "Muslim men in the US"; an age clause would add nothing.
+    expect(label(0, 90)).toBe('')
+    expect(short(0, 90)).toBe('')
+  })
+
+  it('reads the top of the slider as that age and older', () => {
+    expect(label(55, 90)).toBe(', aged 55+')
+    expect(label(18, 90)).toBe(', aged 18+')
+  })
+
+  it('reads a closed range as a range', () => {
+    expect(label(24, 31)).toBe(', aged 24–31')
+    expect(label(0, 30)).toBe(', aged 0–30')
+  })
+
+  it('drops the word for the phone bar, which has to fit 320px', () => {
+    // The longest rate overhung a 320px screen with ", aged" in it.
+    expect(short(24, 31)).toBe(' 24–31')
+    expect(short(18, 90)).toBe(' 18+')
+    for (const [from, to] of [[24, 31], [18, 90], [0, 30]] as [number, number][]) {
+      expect(short(from, to).length).toBeLessThan(label(from, to).length)
+    }
   })
 })

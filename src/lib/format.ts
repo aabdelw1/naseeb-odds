@@ -32,3 +32,17 @@ const oneInFormat = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 2
 export function formatOneIn(fraction: number): string {
   return `1 in ${oneInFormat.format(Math.round(1 / fraction))}`
 }
+
+/**
+ * The age range a count is measured against: ", aged 22–30", ", aged 18+", or nothing at all
+ * when the pool is every age. The top of the slider means that age and older.
+ */
+export function agedLabel(from: number, to: number, lowest: number, highest: number): string {
+  if (from <= lowest && to >= highest) return ''
+  return to >= highest ? `, aged ${from}+` : `, aged ${from}–${to}`
+}
+
+/** The same range without the word, for the phone bar, where the line has to fit 320px. */
+export function agedShort(from: number, to: number, lowest: number, highest: number): string {
+  return agedLabel(from, to, lowest, highest).replace(', aged ', ' ')
+}
