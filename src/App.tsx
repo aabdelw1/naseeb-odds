@@ -18,29 +18,20 @@ import {
   type SexFilter,
 } from './lib/filters'
 import { ADULT_AGE, AGE_MAX, AGE_MIN } from './data/population'
-import { formatCount, formatOneIn, formatPercent } from './lib/format'
+import { agedLabel, agedShort, formatCount, formatOneIn } from './lib/format'
 import { logSearch, SEARCH_SETTLE_MS } from './lib/searchLogClient'
 import { searchUrl, URL_UPDATE_DELAY_MS, writeSearchUrl } from './lib/urlSync'
 import { changedSettings, fromSearchParams, toSearchParams, type SearchState } from './lib/urlState'
 import { useIsVisible } from './lib/useIsVisible'
 import { useTweenedNumber } from './lib/useTweenedNumber'
 
-/**
- * How to name the group a figure is out of. `of` follows the headline percentage ("12% of the
- * ummah here"), `peers` names the pool the "1 in N" line compares against, and `short` is for
- * the phone count bar, where the whole line has to fit on a 320px screen.
- */
-const RATE_WORDING: Record<SexFilter, { of: string; peers: string; short: string }> = {
-  any: { of: 'the ummah here', peers: 'Muslims', short: 'Muslims' },
-  male: { of: 'Muslim men here', peers: 'Muslim men', short: 'men' },
-  female: { of: 'Muslim women here', peers: 'Muslim women', short: 'women' },
+/** What to call the people a search is drawn from. `short` is for the phone count bar. */
+const GROUP: Record<SexFilter, { full: string; short: string }> = {
+  any: { full: 'Muslims', short: 'Muslims' },
+  male: { full: 'Muslim men', short: 'men' },
+  female: { full: 'Muslim women', short: 'women' },
 }
 
-/** "aged 22–30", "aged 18+", or nothing at all when the pool is every age. */
-function agedLabel(from: number, to: number): string {
-  if (from <= AGE_MIN && to >= AGE_MAX) return ''
-  return to >= AGE_MAX ? ` aged ${from}+` : ` aged ${from}–${to}`
-}
 
 export default function App() {
   // The search lives in the page address, so a shared link reopens the same search.
@@ -59,22 +50,17 @@ export default function App() {
   const countVisible = useIsVisible(countRef)
   const activeFilters = Object.values(countActive(filters)).reduce((sum, active) => sum + active, 0)
 
-  // Asking for sisters makes the answer a share of sisters, not of everyone. The wording beside
-  // the figure always names the group, so the two change together and never drift apart.
-  const scope = useMemo(
-    () => countMatching({ ...DEFAULT_FILTERS, region: filters.region, sex: filters.sex }, estimate),
-    [filters.region, filters.sex, estimate],
-  )
-  const rate = scope === 0 ? 0 : count / scope
-  const words = RATE_WORDING[filters.sex]
-
-  // A share of every Muslim man alive says little when the search is for men 25 to 35: most of
-  // that denominator was never in the running. So the second line compares the count against the
-  // people it was actually drawn from — same sex, same age range — which is the "one in how many
-  // of the people I'd actually meet" that the percentage cannot say. Children come out of the
-  // pool whenever they are out of the count, or the rate would be measured against people who
+  // Two lines, not three: one naming the people the search is drawn from, one saying how rare
+  // it is among them. The age range belongs in the first, so the second never has to repeat it.
+  //
+  // A share of every Muslim man alive says little when the search is for men 25 to 35, because
+  // most of that denominator was never in the running. The pool is therefore the same sex and
+  // the same age range — "one in how many of the people I'd actually meet". Children come out of
+  // it whenever they are out of the count, or the rate would be measured against people who
   // could not have matched.
+  const group = GROUP[filters.sex]
   const peerFrom = impliesAdults(filters) ? Math.max(filters.ageMin, ADULT_AGE) : filters.ageMin
+  const aged = agedLabel(peerFrom, filters.ageMax, AGE_MIN, AGE_MAX)
   const peers = useMemo(
     () =>
       countMatching(
@@ -154,14 +140,10 @@ export default function App() {
             {displayedCount}
           </div>
           <div className="count-caption">
-            Muslims in {place} · <strong>{formatPercent(rate)}</strong> of {words.of}
+            {group.full} in {place}
+            {aged}
           </div>
-          {oneIn && (
-            <div className="count-peers">
-              <strong>{oneIn}</strong> {words.peers}
-              {agedLabel(peerFrom, filters.ageMax)}
-            </div>
-          )}
+          {oneIn && <div className="count-rate">{oneIn} of them</div>}
 
           <EstimateSwitch value={estimate} onChange={setEstimate} bayArea={bayArea} />
 
@@ -206,8 +188,9 @@ export default function App() {
       <div className="count-bar" hidden={countVisible}>
         <strong aria-hidden="true">{displayedCount}</strong>
         {/* Kept short: the bubble is one line, and it has to fit on a 320px phone. */}
+        {/* Shorter than the line above it: the longest rate ran off a 320px screen with ", aged". */}
         <span aria-hidden="true">
-          {oneIn ? `${oneIn} ${words.short}${agedLabel(peerFrom, filters.ageMax)}` : `${words.short} · ${formatPercent(rate)}`}
+          {oneIn ? `${oneIn} ${group.short}${agedShort(peerFrom, filters.ageMax, AGE_MIN, AGE_MAX)}` : `${group.full} in ${place}`}
         </span>
         <ShareButton text={shareText} placement="count bar" />
       </div>

@@ -135,11 +135,6 @@ body {
   color: var(--text);
 }
 
-/* A hint under the cursor, so the row answers before the highlight is sent for. */
-.segmented button:not(.is-active):hover {
-  background: rgba(255, 255, 255, 0.045);
-}
-
 /* The highlight behind it carries the fill now; this only darkens the label to sit on it. */
 .segmented button.is-active {
   color: #10231d;
@@ -253,11 +248,6 @@ body {
 
 .tab:hover {
   color: var(--text);
-}
-
-/* A hint under the cursor, so the tabs answer before the pill is sent for. */
-.tab:not([aria-selected='true']):not(.is-disabled):hover {
-  background: rgba(255, 255, 255, 0.045);
 }
 
 /* The pill behind it carries the border and the fill now; this only lifts the label. */
@@ -461,17 +451,14 @@ body {
 }
 
 /*
- * The line that says what the percentage above it means. A share of every Muslim man alive is
- * hard to picture; one in so many men of the same age is the number people actually want.
+ * How rare the search is among the people named on the line above. This is the figure people
+ * came for, so it is the one that is set in type rather than a percentage nobody can picture.
  */
-.count-peers {
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 0.92rem;
-}
-
-.count-peers strong {
+.count-rate {
+  margin-top: 10px;
   color: var(--text);
+  font-size: 1.3rem;
+  font-weight: 700;
 }
 
 /*
@@ -985,6 +972,8 @@ body.showing-about #root {
 
 .count-bar {
   display: none;
+  /* It is centred and fixed, so without this the longest rate overhangs both edges. */
+  max-width: calc(100vw - 24px);
 }
 
 @media (max-width: 760px) {
