@@ -24,6 +24,25 @@ export function totalPopulation(estimate: EstimateLevel = 'realistic', region: R
   return Math.round((TOTAL_POPULATION * ESTIMATES[estimate].population) / US_MUSLIM_POPULATION)
 }
 
+/**
+ * Whether a search is about adults, so children drop out of both the count and anything it is
+ * compared against. Height, prayer, mosque and education are only modelled for adults, and
+ * narrowing marital status means adults too: every child is seeded never-married, so counting
+ * them would answer a question nobody is asking. A search that asks for none of these leaves
+ * them in, because the headline count is every Muslim in America.
+ */
+export function impliesAdults(filters: Filters): boolean {
+  return (
+    heightShares(filters) !== null ||
+    filters.praysFiveDaily ||
+    filters.mosqueWeekly ||
+    filters.wearsHijab ||
+    filters.ownsBusiness ||
+    filters.marital.length !== ALL_MARITAL_STATUSES.length ||
+    filters.minEducation !== 'any'
+  )
+}
+
 export function countMatching(filters: Filters, estimate: EstimateLevel = 'realistic'): number {
   const { population, bayAreaPopulation, practiceShift, earningsFactor } = ESTIMATES[estimate]
   const bayArea = filters.region === 'bayArea'
@@ -42,17 +61,7 @@ export function countMatching(filters: Filters, estimate: EstimateLevel = 'reali
   const nativity = new Set(filters.nativity)
   const minEducationRank = filters.minEducation === 'any' ? -1 : EDUCATION_LEVELS.indexOf(filters.minEducation)
   const heights = heightShares(filters)
-  // Height, prayer, mosque and education are only modelled for adults. Narrowing marital status
-  // means adults too: every child is seeded never-married, so counting them would answer a
-  // question nobody is asking. Unfiltered, they stay in, because the headline count is everyone.
-  const adultsOnly =
-    heights !== null ||
-    filters.praysFiveDaily ||
-    filters.mosqueWeekly ||
-    filters.wearsHijab ||
-    filters.ownsBusiness ||
-    marital.size !== ALL_MARITAL_STATUSES.length ||
-    minEducationRank >= 0
+  const adultsOnly = impliesAdults(filters)
 
   let count = 0
   for (const cell of cells) {

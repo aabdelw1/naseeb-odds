@@ -461,6 +461,20 @@ body {
 }
 
 /*
+ * The line that says what the percentage above it means. A share of every Muslim man alive is
+ * hard to picture; one in so many men of the same age is the number people actually want.
+ */
+.count-peers {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.count-peers strong {
+  color: var(--text);
+}
+
+/*
  * Five tabs rather than three. Grid items default to min-width: auto, so a tab with a count on
  * it refused to shrink to its share and pushed the last one out of the bar; min-width: 0 lets
  * every column keep to its fifth. The count drops its pill here and rides along as a coloured
