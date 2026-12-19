@@ -153,3 +153,157 @@ footer {
   font-size: 0.8rem;
   color: var(--muted);
 }
+
+/* ---------------------------------------------------------------------------
+   Scripture blocks and the rarity ladder, shared by the naseeb pages.
+   --------------------------------------------------------------------------- */
+
+/*
+ * Arabic is set from the system's own Arabic faces rather than a webfont: these pages are
+ * static HTML with no build step, and a 100KB font to render six passages is a poor trade on
+ * the phone most of this traffic arrives on. The tall line-height is not decoration — at 1.65
+ * the harakat on a vocalised ayah collide with the line above.
+ */
+.ar {
+  margin: 0 0 10px;
+  direction: rtl;
+  text-align: right;
+  font-family: 'Geeza Pro', 'Al Bayan', 'Traditional Arabic', 'Scheherazade New', 'Amiri', serif;
+  font-size: 1.45rem;
+  line-height: 2.1;
+  color: var(--text);
+}
+
+/* A verse or hadith: the Arabic, then the translation, then where it is from. */
+.quote {
+  margin: 22px 0;
+  padding: 18px 20px;
+  border: 1px solid var(--panel-border);
+  border-left: 3px solid var(--gold);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.quote .en {
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.quote .src {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+/* The grading sits next to the reference, so nothing here is quoted without its standing. */
+.quote .grade {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(94, 200, 168, 0.14);
+  color: var(--accent);
+  font-size: 0.75rem;
+}
+
+/*
+ * The ladder: one row per criterion, each bar showing what is left of the pool. Bar widths are
+ * logarithmic because the counts span three orders of magnitude; on a linear scale every bar
+ * below the second would be a hairline. The real count is printed on every row so the scale
+ * never has to be trusted, and the caption says it is logarithmic.
+ */
+.ladder {
+  margin: 20px 0 8px;
+}
+
+.rung {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.rung .label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 0.92rem;
+  color: var(--text);
+}
+
+.rung .left {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.rung .track {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+}
+
+.rung .fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), #4aa98d);
+}
+
+/* The last rung is the punchline, so it is the one that changes colour. */
+.rung.final .fill {
+  background: linear-gradient(90deg, var(--gold), #d9a648);
+}
+
+.rung .odds {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.caption {
+  margin: 10px 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+/* The closing line of a section, set apart so a page of numbers still ends on a person. */
+.turn {
+  margin: 26px 0;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: rgba(94, 200, 168, 0.08);
+  border: 1px solid rgba(94, 200, 168, 0.25);
+  color: var(--text);
+}
+
+.turn p:last-child {
+  margin-bottom: 0;
+}
+
+.turn p {
+  color: var(--text);
+}
+
+/* Transliteration, for readers who cannot read the Arabic script but want to say the words. */
+.quote .tr {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-style: italic;
+  line-height: 1.6;
+}
+
+/* On the duas page each supplication is a card with its own heading. */
+.quote h3 {
+  margin: 0 0 12px;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+}

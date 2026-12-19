@@ -22,8 +22,11 @@ describe('the guides', () => {
   it('ships the ones the sitemap promises', () => {
     expect(Object.keys(pages).map(slugOf).sort()).toEqual([
       'divorce-and-remarriage',
+      'dua-for-marriage',
       'muslims-in-america',
       'single-muslims',
+      'why-am-i-not-married',
+      'why-am-i-still-single',
     ])
   })
 
