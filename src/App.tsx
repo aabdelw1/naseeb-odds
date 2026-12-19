@@ -77,6 +77,9 @@ export default function App() {
   // the whole animation in the thousands and then drop the last three digits in one frame.
   const rate = Math.exp(useTweenedNumber(Math.log(showRate ? peers / count : 1)))
   const oneIn = showRate ? formatOneIn(1 / rate) : null
+  // The pool counts up and down like the headline number. It is a count of people rather
+  // than a ratio, so it is tweened straight instead of through a logarithm.
+  const displayedPeers = formatCount(Math.round(useTweenedNumber(peers)))
 
   useEffect(() => {
     const settings = [...toSearchParams(initial).keys()].length
@@ -145,16 +148,19 @@ export default function App() {
           <div className="count" ref={countRef}>
             {displayedCount}
           </div>
+          {/* Naming the pool is what gives the headline its weight: 276 means nothing until you
+              know it was drawn from 353,807 people. The "of" only appears alongside a rate, since
+              without one there is no ratio for the pool to be the denominator of. */}
           <div className="count-caption">
+            {oneIn && <>of {displayedPeers} </>}
             {group.full} in {place}
             {aged}
           </div>
-          {/* Reads on from the line above: "Muslim men in the US, aged 24-31 — 1 in 5,200 of
-              them match the rest of your search." Saying what the ratio is of, and what those
-              people did to be counted, is the whole job of this line. */}
+          {/* Reads on from the line above: "of 353,807 Muslim men in the US, aged 24-31 — 1 in
+              1,300 match the rest of your search." */}
           {oneIn && (
             <div className="count-rate">
-              {oneIn} of them match <span>the rest of your search</span>
+              {oneIn} match <span>the rest of your search</span>
             </div>
           )}
 
