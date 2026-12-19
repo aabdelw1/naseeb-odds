@@ -114,6 +114,9 @@ export default function App() {
   // The anonymous search log (worker/). A search counts once it has sat still, and the one the
   // page opened with doesn't count at all: whoever shared the link chose it, not this visitor.
   const { searcher, asking, answer } = useSearcher()
+  // Which of the two naseeb pages to offer. The prompt answer is the better signal; with no
+  // answer, who someone is searching for usually implies who they are.
+  const forBrothers = searcher === 'brother' || (searcher === null && filters.sex === 'female')
   const searcherRef = useRef(searcher)
   useEffect(() => {
     searcherRef.current = searcher
@@ -181,6 +184,15 @@ export default function App() {
           ) : (
             <PeopleCircle layout={layout} sex={filters.sex} />
           )}
+
+          {/* The number lands hardest right here, which is where someone wants the other half of
+              it. These used to sit in the About panel, two clicks behind a "Learn more". */}
+          <nav className="reading">
+            <a href={forBrothers ? '/why-am-i-still-single/' : '/why-am-i-not-married/'}>
+              {forBrothers ? 'Why am I still single?' : 'Why am I still not married?'}
+            </a>
+            <a href="/dua-for-marriage/">Duas for marriage</a>
+          </nav>
         </section>
       </main>
 
