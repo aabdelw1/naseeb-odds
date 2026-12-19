@@ -402,6 +402,46 @@ describe('the pool the "1 in N" line divides by', () => {
     expect(poolAdultsOnly).toBeLessThan(poolWithChildren)
   })
 
+  // The caption only names the pool when a rate is shown, so these two move together. An empty
+  // search is its own pool: printing "of 4,499,999 Muslims in the US - 1 in 1 match" would say
+  // nothing. This mirrors the rule App.tsx applies.
+  const poolFor = (filters: Filters) =>
+    countMatching({
+      ...DEFAULT_FILTERS,
+      region: filters.region,
+      sex: filters.sex,
+      ageMin: impliesAdults(filters) ? Math.max(filters.ageMin, 18) : filters.ageMin,
+      ageMax: filters.ageMax,
+    })
+  const namesThePool = (filters: Filters) => {
+    const count = countMatching(filters)
+    const pool = poolFor(filters)
+    return count > 0 && pool > 0 && pool / count >= 1.5
+  }
+
+  it('stays off an empty search, which is its own pool', () => {
+    expect(poolFor(DEFAULT_FILTERS)).toBe(countMatching(DEFAULT_FILTERS))
+    expect(namesThePool(DEFAULT_FILTERS)).toBe(false)
+    // Picking a sex and an age range still narrows nothing the pool does not also narrow.
+    const justDemographics: Filters = { ...DEFAULT_FILTERS, sex: 'male', ageMin: 25, ageMax: 35 }
+    expect(poolFor(justDemographics)).toBe(countMatching(justDemographics))
+    expect(namesThePool(justDemographics)).toBe(false)
+  })
+
+  it('turns on once a search narrows past its pool, and the pool stays the larger number', () => {
+    const search: Filters = {
+      ...DEFAULT_FILTERS,
+      sex: 'male',
+      ageMin: 24,
+      ageMax: 31,
+      minIncome: 250_000,
+      praysFiveDaily: true,
+    }
+    expect(namesThePool(search)).toBe(true)
+    // Whatever it says, the pool must be the bigger of the two or the line reads backwards.
+    expect(poolFor(search)).toBeGreaterThan(countMatching(search))
+  })
+
   it('is the age range the search asked for, not every age', () => {
     // This is the whole point: out of all Muslim men the rate is meaningless, because most of
     // them were never candidates. Narrowing the ages has to shrink the pool a long way.
