@@ -307,3 +307,150 @@ footer {
   color: var(--muted);
   font-weight: 600;
 }
+
+/* ---------------------------------------------------------------------------
+   Accents. The guides were a wall of even grey text; these give the eye
+   somewhere to land without turning the page into a brochure.
+   --------------------------------------------------------------------------- */
+
+/* Links earn their colour: underlined, but offset so descenders stay readable. */
+a {
+  text-decoration-color: rgba(94, 200, 168, 0.4);
+  text-underline-offset: 3px;
+  transition: color 120ms ease, text-decoration-color 120ms ease;
+}
+
+a:hover {
+  color: var(--gold);
+  text-decoration-color: var(--gold);
+}
+
+/* A figure worth stopping on, inline in a sentence. */
+.hl {
+  color: var(--gold);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Each section gets a short gold rule, so headings read as chapter marks. */
+h2 {
+  position: relative;
+  padding-top: 14px;
+}
+
+h2::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 34px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--gold);
+}
+
+/* The opening paragraph carries a rule of its own instead of a heading. */
+.lede {
+  padding-left: 16px;
+  border-left: 3px solid var(--accent);
+}
+
+/* The one number the page is built around, set as a pull quote. */
+.punch {
+  margin: 30px 0;
+  padding: 22px 24px;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  background: linear-gradient(180deg, var(--panel), rgba(38, 50, 67, 0.4));
+  text-align: center;
+}
+
+.punch b {
+  display: block;
+  font-size: clamp(2.4rem, 9vw, 3.4rem);
+  line-height: 1;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.punch span {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+/* The source line under a verse links out to where it was checked. */
+.quote .src a {
+  color: var(--muted);
+  text-decoration-color: rgba(147, 161, 181, 0.4);
+}
+
+.quote .src a:hover {
+  color: var(--gold);
+}
+
+/*
+ * The FAQ as an accordion. <details> is used rather than scripted tabs: it needs no JavaScript,
+ * it still holds the answer in the DOM for crawlers, and it works before the page has hydrated.
+ */
+details.faq {
+  border-bottom: 1px solid var(--panel-border);
+}
+
+details.faq summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+/* Safari draws its own triangle through ::-webkit-details-marker. */
+details.faq summary::-webkit-details-marker {
+  display: none;
+}
+
+details.faq summary h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+details.faq summary:hover h3 {
+  color: var(--gold);
+}
+
+/* The chevron is drawn in CSS so the markup stays a plain question. */
+details.faq summary::after {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 4px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform 180ms ease;
+}
+
+details.faq[open] summary::after {
+  transform: rotate(-135deg);
+}
+
+details.faq[open] summary h3 {
+  color: var(--gold);
+}
+
+details.faq p {
+  margin: 0 0 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a,
+  details.faq summary::after {
+    transition: none;
+  }
+}
