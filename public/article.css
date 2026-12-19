@@ -241,11 +241,16 @@ footer {
   white-space: nowrap;
 }
 
+/*
+ * No `overflow: hidden` here, deliberately. It would clip nothing the fill's own border-radius
+ * does not already round off, and an overflow container counts as a scroll container, which
+ * made `view()` on the bar inside measure against this 10px box instead of the page. The
+ * scroll-driven animation below sat permanently "finished" because of it.
+ */
 .rung .track {
   height: 10px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.05);
-  overflow: hidden;
 }
 
 .rung .fill {
@@ -452,5 +457,183 @@ details.faq p {
   a,
   details.faq summary::after {
     transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Motion. Everything here is CSS-only: these pages ship no JavaScript, and a
+   scroll animation that needs a script would be the first thing to break.
+   Every block is feature-queried, so a browser without the feature gets the
+   static page rather than a broken one.
+   --------------------------------------------------------------------------- */
+
+/*
+ * The accordion. <details> cannot be height-animated the old way, because the browser hides
+ * its contents outright when closed. Two newer features fix that: interpolate-size lets a
+ * transition run to `auto`, and ::details-content gives the hidden part something to animate.
+ * Without them the panel simply snaps open, which is what it did before.
+ */
+@supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+
+  details.faq::details-content {
+    height: 0;
+    overflow: hidden;
+    opacity: 0;
+    transition:
+      height 280ms cubic-bezier(0.33, 1, 0.68, 1),
+      opacity 220ms ease,
+      content-visibility 280ms allow-discrete;
+  }
+
+  details.faq[open]::details-content {
+    height: auto;
+    opacity: 1;
+  }
+}
+
+/* Prose links: a hairline at rest that thickens and turns gold under the cursor. */
+.wrap p a,
+.wrap li a,
+.note a {
+  text-decoration: none;
+  background-image: linear-gradient(var(--accent), var(--accent));
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 100% 1px;
+  padding-bottom: 1px;
+  transition:
+    background-size 200ms cubic-bezier(0.33, 1, 0.68, 1),
+    color 160ms ease;
+}
+
+.wrap p a:hover,
+.wrap li a:hover,
+.note a:hover {
+  color: var(--gold);
+  background-image: linear-gradient(var(--gold), var(--gold));
+  background-size: 100% 2px;
+}
+
+/* The header button lifts very slightly, enough to read as pressable. */
+.cta {
+  transition:
+    transform 160ms cubic-bezier(0.33, 1, 0.68, 1),
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.cta:hover {
+  transform: translateY(-1px);
+}
+
+.cta:active {
+  transform: translateY(0);
+}
+
+/* A verse lifts off the page as you read it. */
+.quote {
+  transition:
+    transform 220ms cubic-bezier(0.33, 1, 0.68, 1),
+    border-left-color 220ms ease;
+}
+
+.quote:hover {
+  transform: translateX(2px);
+  border-left-color: var(--accent);
+}
+
+/*
+ * Scroll-driven animation, where the browser supports it. The ladder is the one place on these
+ * pages where motion does real work: the bars growing as they scroll past is the collapse the
+ * section is describing, so the reader watches it happen rather than reading it off a label.
+ */
+@supports (animation-timeline: view()) {
+  /*
+   * The rows fade in; the bars do NOT grow. A scroll-driven animation is scrubbed by scroll
+   * position rather than played once, so a growing bar sits at whatever length the reader's
+   * scroll puts it at - and measurement showed rungs holding different progress at the same
+   * moment (the last bar reading 7.9% against its true 9.5% while the rows above were done).
+   * On a chart whose whole job is comparing lengths, that is the animation telling a lie about
+   * the data. Fading the row in leaves every bar at its true width the entire time.
+   */
+  .rung {
+    animation: fade-row linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 12%;
+  }
+
+  @keyframes fade-row {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* The pull-quote number arrives a moment after the bars that justify it. */
+  .punch {
+    animation: rise linear both;
+    animation-timeline: view();
+    animation-range: entry 10% cover 30%;
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* Each section's gold rule draws itself in as the heading arrives. */
+  h2::before {
+    animation: draw-rule linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 90%;
+  }
+
+  @keyframes draw-rule {
+    from {
+      width: 0;
+    }
+    to {
+      width: 34px;
+    }
+  }
+}
+
+/*
+ * Nothing above is load-bearing, so all of it comes off for anyone who has asked their system
+ * for less motion. The scroll-driven rules are switched off by setting the timeline back to
+ * auto, which leaves each element at its finished state rather than its starting one.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .wrap p a,
+  .wrap li a,
+  .note a,
+  .cta,
+  .quote,
+  details.faq::details-content {
+    transition: none;
+  }
+
+  .quote:hover,
+  .cta:hover {
+    transform: none;
+  }
+
+  .rung,
+  .punch,
+  h2::before {
+    animation: none;
   }
 }
