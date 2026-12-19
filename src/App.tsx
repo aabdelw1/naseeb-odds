@@ -6,7 +6,6 @@ import { layoutCircle, PeopleCircle, PersonIcon, PersonSymbol } from './componen
 import { SearcherPrompt, useSearcher } from './components/SearcherPrompt'
 import { ShareButton } from './components/ShareButton'
 import type { EstimateLevel } from './data/estimates'
-import { ABOUT_HASH } from './lib/aboutPage'
 import { resultBucket, track, trackSettled } from './lib/analytics'
 import {
   countActive,
@@ -184,22 +183,16 @@ export default function App() {
           ) : (
             <PeopleCircle layout={layout} sex={filters.sex} />
           )}
-
-          {/* The number lands hardest right here, which is where someone wants the other half of
-              it. These used to sit in the About panel, two clicks behind a "Learn more". */}
-          <nav className="reading">
-            <a href={forBrothers ? '/why-am-i-still-single/' : '/why-am-i-not-married/'}>
-              {forBrothers ? 'Why am I still single?' : 'Why am I still not married?'}
-            </a>
-            <a href="/dua-for-marriage/">Duas for marriage</a>
-          </nav>
         </section>
       </main>
 
       <footer className="footer">
         <nav className="footer-links">
-          <a className="learn-more" href={ABOUT_HASH}>
-            What is this? Learn more
+          <a className="learn-more" href={forBrothers ? '/why-am-i-still-single/' : '/why-am-i-not-married/'}>
+            {forBrothers ? 'Why am I still single?' : 'Why am I still not married?'}
+          </a>
+          <a className="learn-more" href="/dua-for-marriage/">
+            Duas for marriage
           </a>
           {/* The other calculator. A real navigation, not a hash view, so it is a plain link. */}
           <a className="learn-more learn-more--aside" href="/how-rare-am-i/">

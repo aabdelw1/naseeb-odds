@@ -15,8 +15,21 @@ describe('the two calculators', () => {
     expect(rarityApp).toContain('href="/"')
   })
 
-  it('still offers the about page from the odds calculator', () => {
-    // The new link sits beside this one; it must not have replaced it.
-    expect(app).toContain('href={ABOUT_HASH}')
+  it('offers the naseeb pages and the duas from both calculators', () => {
+    // These sit in the footer row. Same hazard as the links above: the pages render fine
+    // without them, so losing one is silent.
+    expect(app).toContain("'/why-am-i-not-married/'")
+    expect(app).toContain("'/why-am-i-still-single/'")
+    expect(app).toContain('href="/dua-for-marriage/"')
+    expect(rarityApp).toContain('href="/why-am-i-still-single/"')
+    expect(rarityApp).toContain('href="/dua-for-marriage/"')
+  })
+
+  it('no longer links the about page, which is now reachable only at #about', () => {
+    // Deliberate: the "What is this? Learn more" pill was removed from the footer row. The
+    // panel still exists and still renders at #about, and its text is still in index.html for
+    // crawlers, but nothing on the page points at it any more. This assertion is here so that
+    // is a recorded decision rather than something that looks like an accident later.
+    expect(app).not.toContain('ABOUT_HASH')
   })
 })
