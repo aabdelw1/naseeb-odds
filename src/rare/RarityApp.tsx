@@ -320,6 +320,12 @@ export default function RarityApp() {
             <ShareButton text={shareText} placement="rarity" nudgeKey={Math.round(result.count)} />
           </div>
 
+          {/* This page is the brothers' side, so it offers the brothers' page. */}
+          <nav className="reading">
+            <a href="/why-am-i-still-single/">Why am I still single?</a>
+            <a href="/dua-for-marriage/">Duas for marriage</a>
+          </nav>
+
           {result.steps.length > 0 && (
             <ol className="working">
               <li>

@@ -1066,3 +1066,51 @@ body.showing-about #root {
     transition: none;
   }
 }
+
+/*
+ * The two naseeb pages, offered straight under the result. They lived in the About panel
+ * before, which meant two clicks behind "Learn more" and nobody found them. This is the moment
+ * the number has just landed, so it is the moment the rest of it is actually wanted.
+ */
+.reading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 22px auto 0;
+  max-width: 420px;
+}
+
+.reading a {
+  padding: 9px 16px;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 0.88rem;
+  text-decoration: none;
+  transition:
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 160ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+.reading a:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+  transform: translateY(-1px);
+}
+
+.reading a:active {
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reading a {
+    transition: none;
+  }
+
+  .reading a:hover {
+    transform: none;
+  }
+}
