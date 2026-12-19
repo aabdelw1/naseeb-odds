@@ -320,12 +320,6 @@ export default function RarityApp() {
             <ShareButton text={shareText} placement="rarity" nudgeKey={Math.round(result.count)} />
           </div>
 
-          {/* This page is the brothers' side, so it offers the brothers' page. */}
-          <nav className="reading">
-            <a href="/why-am-i-still-single/">Why am I still single?</a>
-            <a href="/dua-for-marriage/">Duas for marriage</a>
-          </nav>
-
           {result.steps.length > 0 && (
             <ol className="working">
               <li>
@@ -362,9 +356,18 @@ export default function RarityApp() {
       </div>
 
       <footer className="footer">
-        <a className="learn-more" href="/">
-          Try the marriage calculator
-        </a>
+        {/* This page is the brothers' side, so it offers the brothers' page. */}
+        <nav className="footer-links">
+          <a className="learn-more" href="/why-am-i-still-single/">
+            Why am I still single?
+          </a>
+          <a className="learn-more" href="/dua-for-marriage/">
+            Duas for marriage
+          </a>
+          <a className="learn-more learn-more--aside" href="/">
+            Try the marriage calculator
+          </a>
+        </nav>
         <span>
           Counts come from the same model behind Naseeb Odds. Estimates, for fun, and not about any real person.
         </span>
