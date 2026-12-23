@@ -31,6 +31,7 @@ import { useTweenedNumber } from './lib/useTweenedNumber'
 /** What to call the people a search is drawn from. `short` is for the phone count bar. */
 // ~70KB of generated geography. Nobody pays for it until they press Map.
 const MapView = lazy(() => import('./components/MapView').then((m) => ({ default: m.MapView })))
+const ZoomGlass = lazy(() => import('./components/ZoomGlass').then((m) => ({ default: m.ZoomGlass })))
 
 const GROUP: Record<SexFilter, { full: string; short: string }> = {
   any: { full: 'Muslims', short: 'Muslims' },
@@ -80,7 +81,10 @@ export default function App() {
   const activeView: ViewMode = showMap ? view : 'people'
   const activeScale = activeView === 'people' ? layout : mapLayout
   // Announced rather than left to be noticed: see src/lib/useScaleShift.ts.
-  const scaleShift = useScaleShift(activeScale.unit, activeView)
+  // The map drops to one dot per person in the same regime the crowd opens the glass in.
+  const zoomed = activeView === 'people' && activeScale.zoom !== null
+  const unitShown = activeScale.zoom !== null ? 1 : activeScale.unit
+  const scaleShift = useScaleShift(unitShown, activeView)
   const tweenedCount = useTweenedNumber(count)
   const displayedCount = formatCount(Math.round(tweenedCount))
   const countRef = useRef<HTMLDivElement>(null)
@@ -184,7 +188,46 @@ export default function App() {
         {count === 0 ? (
           <p className="empty">Nobody left. Maybe lower those standards a little 😅</p>
         ) : activeView === 'people' ? (
-          <Crowd layout={layout} sex={filters.sex} maleShare={maleShare} />
+          /*
+           * One panel while the crowd can carry the answer; two once the result is smaller
+           * than a single figure. The pair is a composition: the pool at pool scale with one
+           * figure called out, and that figure opened up at one dot per person. Each panel is
+           * true on its own, and the captions say how they fit together.
+           */
+          <div className={layout.zoom ? 'picture picture--zoomed' : 'picture'}>
+            <div className="picture-pool">
+              <Crowd
+                layout={layout}
+                sex={filters.sex}
+                maleShare={maleShare}
+                marked={layout.zoom !== null}
+              />
+              {layout.zoom && (
+                <p className="picture-caption">
+                  All {group.full} in {place}. 1 figure = {formatCount(layout.unit)} people.
+                </p>
+              )}
+            </div>
+            {layout.zoom && (
+              <>
+                {/* Drawn from half way down the pool panel, which is where the marked figure
+                    sits, out to the corners of the glass. */}
+                <svg className="picture-beam" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="M0 50 L100 0" />
+                  <path d="M0 50 L100 100" />
+                </svg>
+                <div className="picture-glass">
+                  <Suspense fallback={<div className="zoom-loading" />}>
+                    <ZoomGlass zoom={layout.zoom} sex={filters.sex} maleShare={maleShare} />
+                  </Suspense>
+                  <p className="picture-caption">
+                    One of those figures, opened up. 1 dot = 1 person. All{' '}
+                    {formatCount(layout.zoom.lit)} of your matches fit inside it.
+                  </p>
+                </div>
+              </>
+            )}
+          </div>
         ) : (
           <Suspense fallback={<div className="map-loading" />}>
             <MapView layout={mapLayout} maleShare={maleShare} />
@@ -196,6 +239,9 @@ export default function App() {
             search for brothers. */}
         {count > 0 && (
           <div className="legend">
+            {/* The captions under each panel already give both units, so repeating one here
+                would be a third, partial statement of the same thing. */}
+            {!zoomed && (
             <span
               // Keyed on the token so every change remounts and replays the burst; a class
               // toggled without an intervening render leaves the animation mid-flight.
@@ -211,9 +257,10 @@ export default function App() {
                 <span className={`legend-dot${filters.sex === 'female' ? ' legend-dot--sister' : ' legend-dot--brother'}`} />
               )}
               <span className="legend-unit-text">
-                = {formatCount(activeScale.unit)} {activeScale.unit === 1 ? 'person' : 'people'}
+                = {formatCount(unitShown)} {unitShown === 1 ? 'person' : 'people'}
               </span>
             </span>
+            )}
 
             {filters.sex !== 'female' && (
               <span className="legend-item">

@@ -87,9 +87,15 @@ interface Props {
   sex: SexFilter
   /** Share of the pool that is men, so the crowd's mix is the real one. */
   maleShare: number
+  /**
+   * Calls out the single figure being opened up beside it. SPOTS is sorted outwards from the
+   * middle, so index 0 is dead centre: the beam to the glass can then be drawn from half way
+   * down the panel without measuring anything.
+   */
+  marked?: boolean
 }
 
-export function Crowd({ layout, sex, maleShare }: Props) {
+export function Crowd({ layout, sex, maleShare, marked = false }: Props) {
   const { total, lit, unit } = layout
 
   const figures = useMemo(() => {
@@ -134,6 +140,12 @@ export function Crowd({ layout, sex, maleShare }: Props) {
     >
       {used.map(([x, y], index) => {
         const who = figures[index]
+        const className =
+          marked && index === 0
+            ? 'person person--marked'
+            : who === 'dim'
+              ? 'person'
+              : `person person--${who} is-on`
         return (
           <use
             key={index}
@@ -142,7 +154,7 @@ export function Crowd({ layout, sex, maleShare }: Props) {
             y={-0.5}
             width={1}
             height={1}
-            className={who === 'dim' ? 'person' : `person person--${who} is-on`}
+            className={className}
             style={{ transform: `translate(${x}px, ${y}px) scale(${FIGURE_SIZE})` }}
           />
         )

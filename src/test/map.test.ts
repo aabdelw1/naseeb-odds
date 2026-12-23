@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DOTS, MAP_HEIGHT, MAP_WIDTH, STATE_PATHS } from '../data/usMap'
 import { MAP_DOTS, layoutMap } from '../lib/mapLayout'
-import { MIN_LIT } from '../lib/crowdScale'
-import { DEFAULT_FILTERS, countMatching } from '../lib/filters'
 import { ESTIMATE_LEVELS } from '../data/estimates'
 import { totalPopulation } from '../lib/filters'
 
@@ -84,28 +82,22 @@ describe('the generated map', () => {
 describe('the map scale', () => {
   const total = totalPopulation()
 
-  it('holds the pool unit while the picture still has something to show', () => {
-    const units = [total, 1_000_000, 200_000, 20_000].map((count) => layoutMap(count, total).unit)
-    expect(new Set(units).size).toBe(1)
+  it('reads the unit from the pool, so the lit share is the real share', () => {
+    // The bug this replaced: layoutMap(2584) lit 2,584 of 5,500 dots, so six hundredths of
+    // one percent of the country lit nearly half of it.
+    const { lit, total: drawn } = layoutMap(2_584_000, total)
+    expect(lit / drawn).toBeCloseTo(2_584_000 / total, 2)
   })
 
-  it('lights a share of the map that matches the share of the people', () => {
-    // The bug this replaced: layoutMap(2584) used to light 2,584 of 5,500 dots, so a search
-    // matching 0.06% of Muslims in America lit nearly half the country.
-    const { lit, total: drawn } = layoutMap(2_584, total)
-    expect(lit / drawn).toBeLessThan(0.05)
-    expect(lit).toBeGreaterThan(0)
-  })
-
-  it('steps finer rather than letting the map go blank', () => {
-    // Without stepping, every search under one unit drew the same lone dot.
-    for (const count of [900_000, 90_000, 9_000, 900, 90]) {
-      expect(layoutMap(count, total).lit, String(count)).toBeGreaterThanOrEqual(MIN_LIT)
+  it('draws the pool itself, never a truncated stand-in for it', () => {
+    for (const count of [total, 1_000_000, 200_000, 20_000, 2_584, 19]) {
+      const { total: drawn, unit } = layoutMap(count, total)
+      expect(drawn * unit, String(count)).toBeGreaterThanOrEqual(total * 0.9)
     }
   })
 
   it('never asks for more dots than exist', () => {
-    for (const count of [0, 1, 999, 5_500, 5_501, 100_000, 5_500_000]) {
+    for (const count of [0, 1, 999, 5_500, 100_000, 5_500_000]) {
       const { lit, total: drawn } = layoutMap(count, total)
       expect(drawn, String(count)).toBeLessThanOrEqual(MAP_DOTS)
       expect(lit, String(count)).toBeLessThanOrEqual(drawn)
@@ -113,38 +105,34 @@ describe('the map scale', () => {
     }
   })
 
-  it('lights nothing for nobody, and something for anybody', () => {
-    expect(layoutMap(0, total).lit).toBe(0)
-    expect(layoutMap(1, total).lit).toBe(1)
-  })
-
   it('shows the whole country, all lit, before anything is filtered', () => {
     for (const estimate of ESTIMATE_LEVELS) {
       const pool = totalPopulation(estimate)
-      const { lit, total: drawn, unit, poolUnit } = layoutMap(pool, pool)
+      const { lit, total: drawn, zoom } = layoutMap(pool, pool)
       expect(lit, estimate).toBe(drawn)
-      expect(unit, estimate).toBe(poolUnit)
+      expect(zoom, estimate).toBeNull()
     }
-    // And the fullest view fills the cloud rather than a corner of it.
     const pool = totalPopulation('generous')
     expect(layoutMap(pool, pool).total).toBeGreaterThan(MAP_DOTS * 0.9)
   })
 
-  it('thins as a search narrows inside one step', () => {
+  it('thins as a search narrows', () => {
     const lit = [total, 1_000_000, 200_000, 20_000].map((count) => layoutMap(count, total).lit)
     for (let i = 1; i < lit.length; i++) expect(lit[i]).toBeLessThan(lit[i - 1])
   })
 
-  it('never leaves a real search with a picture that says nothing', () => {
-    const counts = [
-      countMatching(DEFAULT_FILTERS),
-      countMatching({ ...DEFAULT_FILTERS, sex: 'male' }),
-      countMatching({ ...DEFAULT_FILTERS, sex: 'male', minIncome: 100_000 }),
-      countMatching({ ...DEFAULT_FILTERS, sex: 'male', minIncome: 100_000, praysFiveDaily: true }),
-    ]
-    for (let i = 1; i < counts.length; i++) expect(counts[i]).toBeLessThanOrEqual(counts[i - 1])
-    for (const count of counts) {
-      expect(layoutMap(count, total).lit, String(count)).toBeGreaterThanOrEqual(MIN_LIT)
-    }
+  it('hands over below one dot rather than inventing a denominator', () => {
+    // The map's cloud is 5,500 positions. A pool of millions does not fit in it one dot per
+    // person, so under one dot the view stops drawing a pool and draws only the matches.
+    const { unit } = layoutMap(total, total)
+    expect(layoutMap(unit * 4, total).zoom).toBeNull()
+    const small = layoutMap(19, total)
+    expect(small.zoom).not.toBeNull()
+    expect(small.zoom!.lit).toBe(19)
+  })
+
+  it('lights nothing for nobody', () => {
+    expect(layoutMap(0, total).lit).toBe(0)
+    expect(layoutMap(0, total).zoom).toBeNull()
   })
 })
