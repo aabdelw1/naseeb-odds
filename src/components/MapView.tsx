@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { DOTS, MAP_HEIGHT, MAP_WIDTH, STATE_PATHS } from '../data/usMap'
-import type { Scale } from '../lib/crowdScale'
+import type { MapScale } from '../lib/mapLayout'
 
 /**
  * The same result as the people circle, put where the people actually are.
@@ -66,23 +66,22 @@ const SEX_RANK = (() => {
 })()
 
 interface Props {
-  layout: Scale
+  layout: MapScale
   /** Share of the pool that is men, so the map's mix is the real one. */
   maleShare: number
 }
 
 export function MapView({ layout, maleShare }: Props) {
   /*
-   * Below one dot the map cannot draw a pool and a share at the same time without lying about
-   * one of them: the cloud is 5,500 positions, and a pool of 300,000 does not fit in it at one
-   * dot per person. So it stops drawing a pool and draws only the matches, one dot each, where
-   * they live. No denominator is implied, because none is on screen - "here are the 19" is a
-   * question the map can answer honestly, and "19 out of how many" is left to the crowd.
+   * The unit is picked to draw the matches as finely as the cloud will hold them, and the
+   * pool only comes along if it fits at that same unit; see src/lib/mapLayout.ts. When it
+   * does not, the map draws the matches alone - no denominator on screen, so nothing to
+   * overstate, and "where are they" is answered without pretending to answer "out of how
+   * many", which is the crowd's question anyway.
    */
-  const zoomed = layout.zoom !== null
-  const lit = zoomed ? Math.min(layout.zoom!.lit, DOTS.length) : layout.lit
-  const total = zoomed ? lit : layout.total
-  const unit = zoomed ? 1 : layout.unit
+  const lit = Math.min(layout.lit, DOTS.length)
+  const total = Math.min(layout.poolShown ? layout.total : lit, DOTS.length)
+  const unit = layout.unit
   const canvasRef = useRef<HTMLCanvasElement>(null)
   /** Current opacity of every dot, carried across renders so a fade can be interrupted. */
   const alphas = useRef<Float32Array>()

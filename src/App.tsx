@@ -82,7 +82,6 @@ export default function App() {
   // comes back rather than leaving a trap for whoever flips it.
   const showMap = !bayArea
   const activeView: ViewMode = showMap ? view : 'people'
-  const activeScale = activeView === 'people' ? layout : mapLayout
 
   /*
    * The zoom opens and closes in stages rather than all at once; see src/lib/zoomPhase.ts.
@@ -100,10 +99,12 @@ export default function App() {
   const crowdLayout = wide && layout.zoom === null ? held.current : layout
   const glassZoom = layout.zoom ?? held.current.zoom
 
-  // Announced rather than left to be noticed: see src/lib/useScaleShift.ts.
-  // The map drops to one dot per person in the same regime the crowd opens the glass in.
+  // Announced rather than left to be noticed: see src/lib/useScaleShift.ts. The two pictures
+  // cut the population differently - the crowd to fit the pool, the map to fill the country -
+  // so each states its own unit rather than sharing one.
   const zoomed = activeView === 'people' && wide
-  const unitShown = activeScale.zoom !== null ? 1 : activeScale.unit
+  const unitShown =
+    activeView === 'people' ? (layout.zoom !== null ? 1 : layout.unit) : mapLayout.unit
   const scaleShift = useScaleShift(unitShown, activeView)
   // Only built when it is being looked at: it is one countMatching per active filter.
   const funnel = useMemo(
@@ -332,7 +333,18 @@ export default function App() {
                 </span>
               )
             ) : (
-              <span className="legend-item">Placed by the 2020 US Religion Census</span>
+              <>
+                {/* Only when the pool is actually behind them. Most searches are drawn too
+                    finely for it to fit, and a key for a crowd that is not on screen explains
+                    nothing - worse, it implies a denominator the picture is not claiming. */}
+                {mapLayout.poolShown && mapLayout.lit < mapLayout.total && (
+                  <span className="legend-item">
+                    <span className="legend-dot legend-dot--dim" />
+                    Outside your filters
+                  </span>
+                )}
+                <span className="legend-item">Placed by the 2020 US Religion Census</span>
+              </>
             )}
           </div>
         )}
