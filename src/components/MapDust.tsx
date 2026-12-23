@@ -21,7 +21,13 @@ const FAR = 15
 /** Opacity of one speck, and the most a pile of them reaches, out of 255. */
 const SPECK_ALPHA = 105
 const MAX_ALPHA = 200
+/**
+ * The widest the dust is drawn on a desktop; a bigger map stretches it. The number of specks is
+ * fixed, so at full size they would thin out as the map grows and look like fewer people.
+ */
+const MAX_DESKTOP_WIDTH = 1000
 const FADE_MS = 420
+const RESIZE_SETTLE_MS = 150
 
 interface Field {
   context: CanvasRenderingContext2D
@@ -129,7 +135,7 @@ export function MapDust({ dots, outlines, amount, maleShare, phone }: Props) {
 
     /** Rebuilds only when the map has changed size, and keeps as much dust as was showing. */
     const fit = () => {
-      const width = Math.round(canvas.clientWidth * (phone ? Math.min(window.devicePixelRatio || 1, 1.5) : 1))
+      const width = Math.round(phone ? canvas.clientWidth * Math.min(window.devicePixelRatio || 1, 1.5) : Math.min(canvas.clientWidth, MAX_DESKTOP_WIDTH))
       if (width === 0 || canvas.width === width && field.current) return
       const shown = field.current?.shown ?? 0
       field.current = buildField(canvas, width, dots, outlines, specks)
@@ -163,10 +169,17 @@ export function MapDust({ dots, outlines, amount, maleShare, phone }: Props) {
     // Building waits for the page to be up: the dots and the filters matter more than the dust.
     const timer = field.current ? (run(), 0) : window.setTimeout(run, 150)
 
-    const observer = new ResizeObserver(() => field.current && fit())
+    // Once the size settles. Until then the old dust is stretched to fit, which looks the same,
+    // and rebuilding it for every pixel of a window being dragged would stutter.
+    let resized = 0
+    const observer = new ResizeObserver(() => {
+      clearTimeout(resized)
+      resized = window.setTimeout(() => field.current && fit(), RESIZE_SETTLE_MS)
+    })
     observer.observe(canvas)
     return () => {
       clearTimeout(timer)
+      clearTimeout(resized)
       cancelAnimationFrame(frame)
       observer.disconnect()
     }
