@@ -242,6 +242,11 @@ export function FilterPanel({ filters, onChange }: Props) {
               checked={filters.ownsBusiness}
               onChange={(ownsBusiness) => update({ ownsBusiness })}
             />
+            <Toggle
+              label="Willing to relocate"
+              checked={filters.willingToRelocate}
+              onChange={(willingToRelocate) => update({ willingToRelocate })}
+            />
           </div>
         </Field>
 

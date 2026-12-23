@@ -48,6 +48,9 @@ Researched:
   - US-born earnings by background: [Pew's second-generation Americans](https://www.pewresearch.org/social-trends/2013/02/07/chapter-2-demographic-portrait-of-adult-children-of-immigrants/) household incomes.
   - Relative standing by ethnicity: [ISPU 2025](https://ispu.org/poll/american-muslim-poll-2025-full-report-2/) household incomes of $100k+ (White 44%, Asian 34%, Arab 19%, Black 7%).
 
+Guessed outright, and the only one in that category:
+- **willingness to relocate for a marriage** ([`src/data/relocation.ts`](src/data/relocation.ts)). No survey of this exists for American Muslims, by sex or otherwise. The nearest published figures answer different questions: Census CPS ASEC has a marital-status change behind about 6% of all moves in 2022, which is moves made rather than willingness, and a Prudential/Morning Consult survey has about 6 in 10 willing to relocate for a *job*, which pays you to move. On two of the three shapes the model uses, the general-population evidence points the other way and is overridden deliberately: a 2020 Redfin survey found high earners had moved *more*, not less, and [Reuschke's](https://www.regionalstudies.org/wp-content/uploads/2018/07/reuschke.pdf) longitudinal work found the self-employed were *not* less mobile. The direction here is reasoned from the marriage context instead, where the ask is to give up a local income rather than relocate it, and where the expectation that the bride moves is close to a default. Levels: about 10% of brothers and 85% of sisters, falling with earnings (a brother asked for at $500k is near 2%) and falling again for anyone running their own business. First thing to replace if a real survey lands.
+
 Approximated:
 - the starting shape of marital status by age (general US pattern), later calibrated to Pew
 - the share of divorced people with kids
@@ -91,7 +94,7 @@ The Bay Area is not modeled separately for heights, prayer or conversion; those 
 
 Filters, in three tabs. Chip groups start on **Any**; tapping chips narrows to just those, and removing them all goes back to Any.
 - **Basics:** gender, age range, ethnicity (Arab / Black / Desi / White / Other), and born in the US (immigrant / 2nd gen / 3rd gen+).
-- **Life:** marital status (never married / divorced, no kids / divorced with kids / widowed / married), height range, minimum education, minimum income (up to $500k), and runs their own business.
+- **Life:** marital status (never married / divorced, no kids / divorced with kids / widowed / married), height range, minimum education, minimum income (up to $500k), runs their own business, and willing to relocate.
 - **Deen:** prays all 5 daily, goes to mosque weekly, wears hijab (narrows the sisters and leaves the brothers alone; greyed out only when the search is for brothers), sect (Sunni / Shia / Just Muslim / Other), and convert (born Muslim / convert).
 
 ## Tests
