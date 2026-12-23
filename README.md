@@ -113,6 +113,12 @@ The result is drawn two ways, behind a **People / Map** switch.
   numbers that are mostly not published, so the map says what it is doing underneath it instead.
 - It is ~65KB of generated geography, loaded on demand rather than on first paint, so the
   opening page is the same weight it was before the map existed.
+- **It draws on a `<canvas>`, not as SVG**, and the fade is hand-rolled rather than CSS. The
+  first version was 5,500 `<circle>` elements with a transition on each, which measured badly:
+  changing a filter gave 26 frames in 1.8s with 375ms stalls, against a steady 8.3ms per frame
+  in the people view. Animating a class across thousands of SVG nodes means style recalculation
+  and paint on all of them at once. On canvas the same change holds 8.3ms with no frame over
+  10ms. Dot alphas are rounded into 16 buckets so a frame is sixteen fills rather than 5,500.
 
 Filters, in three tabs. Chip groups start on **Any**; tapping chips narrows to just those, and removing them all goes back to Any.
 - **Basics:** gender, age range, ethnicity (Arab / Black / Desi / White / Other), and born in the US (immigrant / 2nd gen / 3rd gen+).

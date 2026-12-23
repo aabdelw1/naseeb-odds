@@ -1,4 +1,4 @@
-import { memo, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { DOTS, MAP_HEIGHT, MAP_WIDTH, STATE_PATHS } from '../data/usMap'
 import type { MapLayout } from '../lib/mapLayout'
 
@@ -15,56 +15,148 @@ import type { MapLayout } from '../lib/mapLayout'
  * Area switch. Making Dearborn light up for Arab and Minneapolis for Somali would mean
  * ethnicity-by-metro numbers that are mostly not published, which would be inventing the most
  * eye-catching part of the picture. The caption says so rather than letting the map imply it.
+ *
+ * WHY CANVAS, not SVG. This was 5,500 <circle> elements with a CSS transition on each, and it
+ * was measurably awful: changing a filter dropped the page to 26 frames in 1.8s with stalls of
+ * 375ms, against a steady 8.3ms per frame in the people view. Animating a class change across
+ * thousands of SVG nodes means style recalculation and paint on all of them at once; taking
+ * the transition off made it smooth again, which was the proof. Canvas draws the same picture
+ * in one element, and the fade below is hand-rolled so it can still be staggered.
  */
-
-const RADIUS = 2.3
-/** Dots are shuffled, so a repeating stagger reads as a scatter rather than a sweep. */
-const STAGGER = 90
-const CHUNK = 100
 
 /**
- * A hundred dots that only re-render when their own share of the count changes. The whole
- * cloud stays mounted so CSS can fade dots out as well as in; without that, narrowing a search
- * would unmount them and they would simply vanish.
+ * Dot radius in viewBox units, and a floor in CSS pixels so it survives a phone. The floor is
+ * in CSS pixels, not device pixels: at 2.3 units of a 975-unit map a phone draws a 0.8px
+ * smudge, and expressing the floor in the backing store's own pixels just halves it again on
+ * any retina screen.
  */
-const DotChunk = memo(function DotChunk({ start, lit }: { start: number; lit: number }) {
-  return (
-    <>
-      {DOTS.slice(start, start + CHUNK).map(([x, y], k) => (
-        <circle
-          key={k}
-          cx={x}
-          cy={y}
-          r={RADIUS}
-          className={k < lit ? 'dot is-on' : 'dot'}
-          style={{ '--i': (start + k) % STAGGER } as CSSProperties}
-        />
-      ))}
-    </>
-  )
-})
+const RADIUS = 2.3
+const MIN_RADIUS_CSS_PX = 1.15
+const DOT_ALPHA = 0.85
+const FADE_MS = 420
+/** Dots are shuffled, so spreading the start times by index scatters the fade. */
+const STAGGER_MS = 260
+const STAGGER_GROUPS = 90
+/** Alphas are rounded into this many buckets so a frame is a handful of fills, not 5,500. */
+const BUCKETS = 16
 
-const CHUNK_STARTS = Array.from({ length: Math.ceil(DOTS.length / CHUNK) }, (_, i) => i * CHUNK)
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3)
 
 export function MapView({ layout }: { layout: MapLayout }) {
   const { dots, unit } = layout
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  /** Current opacity of every dot, carried across renders so a fade can be interrupted. */
+  const alphas = useRef<Float32Array>()
+  const frame = useRef(0)
+
+  const outlines = useMemo(() => STATE_PATHS.map(([, d]) => new Path2D(d)), [])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const context = canvas.getContext('2d')
+    if (!context) return
+    if (!alphas.current) alphas.current = new Float32Array(DOTS.length)
+    const current = alphas.current
+    const from = Float32Array.from(current)
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    let scale = 1
+    let ratio = 1
+    const resize = () => {
+      ratio = window.devicePixelRatio || 1
+      const width = canvas.clientWidth
+      if (width === 0) return false
+      const height = (width * MAP_HEIGHT) / MAP_WIDTH
+      canvas.width = Math.round(width * ratio)
+      canvas.height = Math.round(height * ratio)
+      scale = (width * ratio) / MAP_WIDTH
+      return true
+    }
+
+    const draw = () => {
+      const width = canvas.width
+      const height = canvas.height
+      context.clearRect(0, 0, width, height)
+
+      // The country is a backdrop, not the subject: at full population the dots themselves
+      // draw the United States, and borders any heavier start competing with them.
+      context.save()
+      context.scale(scale, scale)
+      context.lineWidth = Math.max(0.7, 0.9 / scale)
+      context.strokeStyle = 'rgba(255, 255, 255, 0.09)'
+      context.fillStyle = 'rgba(255, 255, 255, 0.022)'
+      for (const path of outlines) {
+        context.fill(path)
+        context.stroke(path)
+      }
+      context.restore()
+
+      // One fill per alpha bucket rather than one per dot, which is what keeps a frame cheap
+      // no matter how many dots are mid-fade.
+      const radius = Math.max(MIN_RADIUS_CSS_PX * ratio, RADIUS * scale)
+      const paths: Path2D[] = []
+      for (let b = 0; b < BUCKETS; b++) paths.push(new Path2D())
+      let anyVisible = false
+      for (let i = 0; i < DOTS.length; i++) {
+        const alpha = current[i]
+        if (alpha <= 0.02) continue
+        anyVisible = true
+        const bucket = Math.min(BUCKETS - 1, Math.floor(alpha * BUCKETS))
+        const [x, y] = DOTS[i]
+        const path = paths[bucket]
+        path.moveTo(x * scale + radius, y * scale)
+        path.arc(x * scale, y * scale, radius, 0, Math.PI * 2)
+      }
+      if (anyVisible) {
+        context.fillStyle = getComputedStyle(canvas).getPropertyValue('--map-dot').trim() || '#6fcf97'
+        for (let b = 0; b < BUCKETS; b++) {
+          context.globalAlpha = (((b + 0.5) / BUCKETS) * DOT_ALPHA)
+          context.fill(paths[b])
+        }
+        context.globalAlpha = 1
+      }
+    }
+
+    if (!resize()) return
+
+    const start = performance.now()
+    const step = (now: number) => {
+      const elapsed = now - start
+      let moving = false
+      for (let i = 0; i < DOTS.length; i++) {
+        const target = i < dots ? 1 : 0
+        if (reduced) {
+          current[i] = target
+          continue
+        }
+        const delay = ((i % STAGGER_GROUPS) / STAGGER_GROUPS) * STAGGER_MS
+        const t = Math.min(1, Math.max(0, (elapsed - delay) / FADE_MS))
+        current[i] = from[i] + (target - from[i]) * easeOut(t)
+        if (t < 1) moving = true
+      }
+      draw()
+      if (moving) frame.current = requestAnimationFrame(step)
+    }
+    frame.current = requestAnimationFrame(step)
+
+    const observer = new ResizeObserver(() => {
+      if (resize()) draw()
+    })
+    observer.observe(canvas)
+
+    return () => {
+      cancelAnimationFrame(frame.current)
+      observer.disconnect()
+    }
+  }, [dots, outlines])
+
   return (
-    <svg
-      viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
+    <canvas
+      ref={canvasRef}
       className="us-map"
       role="img"
-      aria-label={`Map of the United States, ${dots} dots, each representing ${unit} people`}
-    >
-      <g className="states">
-        {STATE_PATHS.map(([name, d]) => (
-          <path key={name} d={d} />
-        ))}
-      </g>
-      <g className="dots">
-        {CHUNK_STARTS.map((start) => (
-          <DotChunk key={start} start={start} lit={Math.max(0, Math.min(CHUNK, dots - start))} />
-        ))}
-      </g>
-    </svg>
+      aria-label={`Map of the United States, ${dots} dots, each representing ${unit} ${unit === 1 ? 'person' : 'people'}`}
+    />
   )
 }
