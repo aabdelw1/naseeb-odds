@@ -15,6 +15,20 @@
   background: var(--bg);
 }
 
+/*
+ * Bigger screens. Past 1280px the text grows smoothly with the window, up to 4px, and the column
+ * widens with it. The column grows more slowly than the text on purpose: it already holds a long
+ * line, so a wide monitor should make the page easier to read rather than the lines longer.
+ * Sizes on this page are in rem, so growing the root carries the headings and tables along.
+ * The calculator's own text page, .about in src/styles.css, follows the same numbers.
+ */
+@media (min-width: 1281px) {
+  :root {
+    --grow: clamp(0px, (100vw - 1280px) * 0.0035, 4px);
+    font-size: calc(100% + var(--grow));
+  }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -26,7 +40,7 @@ body {
 }
 
 .wrap {
-  max-width: 720px;
+  max-width: calc(720px + 27 * var(--grow, 0px));
   margin: 0 auto;
 }
 
