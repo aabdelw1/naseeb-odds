@@ -50,7 +50,28 @@ const BUCKETS = 16
 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3)
 
-export function MapView({ layout }: { layout: Scale }) {
+/**
+ * A stable pseudo-random rank per dot, so "is this one a brother" is decided once and never
+ * moves. DOTS is already shuffled geographically and this is independent of that order, which
+ * is what keeps the sexes scattered through the country rather than banded by region.
+ */
+const SEX_RANK = (() => {
+  const ranks = new Float32Array(DOTS.length)
+  let state = 20260214
+  for (let i = 0; i < DOTS.length; i++) {
+    state = (state * 1664525 + 1013904223) >>> 0
+    ranks[i] = state / 4294967296
+  }
+  return ranks
+})()
+
+interface Props {
+  layout: Scale
+  /** Share of the pool that is men, so the map's mix is the real one. */
+  maleShare: number
+}
+
+export function MapView({ layout, maleShare }: Props) {
   const { total, lit, unit } = layout
   const canvasRef = useRef<HTMLCanvasElement>(null)
   /** Current opacity of every dot, carried across renders so a fade can be interrupted. */
@@ -103,8 +124,17 @@ export function MapView({ layout }: { layout: Scale }) {
       // One fill per alpha bucket rather than one per dot, which is what keeps a frame cheap
       // no matter how many dots are mid-fade.
       const base = Math.max(MIN_RADIUS_CSS_PX * ratio, RADIUS * scale)
-      const paths: Path2D[] = []
-      for (let b = 0; b < BUCKETS; b++) paths.push(new Path2D())
+      // Three sets of buckets: the pool behind, then brothers and sisters among the lit. The
+      // pool stays neutral because a dot that is not matching has no sex worth stating; the
+      // crowd view makes the same choice, and the two pictures have to agree.
+      const pool: Path2D[] = []
+      const male: Path2D[] = []
+      const female: Path2D[] = []
+      for (let b = 0; b < BUCKETS; b++) {
+        pool.push(new Path2D())
+        male.push(new Path2D())
+        female.push(new Path2D())
+      }
       let anyVisible = false
       for (let i = 0; i < DOTS.length; i++) {
         const alpha = current[i]
@@ -112,7 +142,14 @@ export function MapView({ layout }: { layout: Scale }) {
         anyVisible = true
         const bucket = Math.min(BUCKETS - 1, Math.floor(alpha * BUCKETS))
         const [x, y] = DOTS[i]
-        const path = paths[bucket]
+        // Lit dots carry a sex, the pool does not. Half-way through a fade a dot counts as lit
+        // once it is brighter than the pool sits, so it takes its colour on the way up.
+        const path =
+          alpha <= POOL_ALPHA + 0.02
+            ? pool[bucket]
+            : SEX_RANK[i] < maleShare
+              ? male[bucket]
+              : female[bucket]
         // Grows with the dot's own brightness, so it swells as it lights and shrinks as it
         // fades rather than popping between two sizes mid-transition.
         const lift = Math.max(0, (alpha - POOL_ALPHA) / (1 - POOL_ALPHA))
@@ -121,10 +158,20 @@ export function MapView({ layout }: { layout: Scale }) {
         path.arc(x * scale, y * scale, radius, 0, Math.PI * 2)
       }
       if (anyVisible) {
-        context.fillStyle = getComputedStyle(canvas).getPropertyValue('--map-dot').trim() || '#6fcf97'
-        for (let b = 0; b < BUCKETS; b++) {
-          context.globalAlpha = (((b + 0.5) / BUCKETS) * DOT_ALPHA)
-          context.fill(paths[b])
+        const styles = getComputedStyle(canvas)
+        const colour = (name: string, fallback: string) =>
+          styles.getPropertyValue(name).trim() || fallback
+        const sets: [Path2D[], string][] = [
+          [pool, colour('--map-pool', '#3b475c')],
+          [male, colour('--brother', '#7cc6a9')],
+          [female, colour('--sister', '#e5a3c0')],
+        ]
+        for (const [paths, fill] of sets) {
+          context.fillStyle = fill
+          for (let b = 0; b < BUCKETS; b++) {
+            context.globalAlpha = ((b + 0.5) / BUCKETS) * DOT_ALPHA
+            context.fill(paths[b])
+          }
         }
         context.globalAlpha = 1
       }
@@ -162,7 +209,7 @@ export function MapView({ layout }: { layout: Scale }) {
       cancelAnimationFrame(frame.current)
       observer.disconnect()
     }
-  }, [lit, total, outlines])
+  }, [lit, total, maleShare, outlines])
 
   return (
     <canvas

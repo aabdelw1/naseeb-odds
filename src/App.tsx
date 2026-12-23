@@ -187,7 +187,7 @@ export default function App() {
           <Crowd layout={layout} sex={filters.sex} maleShare={maleShare} />
         ) : (
           <Suspense fallback={<div className="map-loading" />}>
-            <MapView layout={mapLayout} />
+            <MapView layout={mapLayout} maleShare={maleShare} />
           </Suspense>
         )}
 
@@ -208,18 +208,18 @@ export default function App() {
               {activeView === 'people' ? (
                 <PersonIcon className={`legend-icon${filters.sex === 'female' ? ' legend-icon--sister' : ''}`} />
               ) : (
-                <span className="legend-dot" />
+                <span className={`legend-dot${filters.sex === 'female' ? ' legend-dot--sister' : ' legend-dot--brother'}`} />
               )}
               = {formatCount(activeScale.unit)} {activeScale.unit === 1 ? 'person' : 'people'}
             </span>
 
-            {activeView === 'people' && filters.sex !== 'female' && (
+            {filters.sex !== 'female' && (
               <span className="legend-item">
                 <span className="legend-dot legend-dot--brother" />
                 Brothers
               </span>
             )}
-            {activeView === 'people' && filters.sex !== 'male' && (
+            {filters.sex !== 'male' && (
               <span className="legend-item">
                 <span className="legend-dot legend-dot--sister" />
                 Sisters
