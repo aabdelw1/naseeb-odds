@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { scaleFor } from '../lib/crowdScale'
+import { MIN_LIT, scaleFor } from '../lib/crowdScale'
 import { layoutCrowd, MAX_FIGURES } from '../components/Crowd'
 import { ESTIMATE_LEVELS } from '../data/estimates'
 import { countMatching, totalPopulation } from '../lib/filters'
@@ -10,39 +10,76 @@ import { DEFAULT_FILTERS } from '../lib/filterOptions'
 // a share. Nothing else in the suite would notice if it started following the result again.
 
 describe('the shared scale', () => {
-  it('does not move the unit while a search narrows', () => {
-    const pool = 4_500_000
-    const units = [pool, 500_000, 2_584, 1].map((count) => scaleFor(count, pool, 760).unit)
+  const POOL = 4_500_000
+  const CAP = 760
+  const scale = (count: number) => scaleFor(count, POOL, CAP)
+
+  it('shows the whole pool, all lit, before anything is filtered', () => {
+    const { lit, total, unit, poolUnit } = scale(POOL)
+    expect(lit).toBe(total)
+    expect(unit).toBe(poolUnit)
+  })
+
+  it('holds the unit still while the picture still has something to show', () => {
+    // Inside one step, narrowing only dims marks. This is what makes the lit share readable
+    // as a share rather than as an arbitrary amount of ink.
+    const units = [POOL, 2_000_000, 500_000, 130_000].map((count) => scale(count).unit)
     expect(new Set(units).size).toBe(1)
   })
 
-  it('fits the whole pool into the picture', () => {
-    for (const pool of [1_000, 250_000, 4_500_000, 5_500_000, 90_000_000]) {
-      const { total } = scaleFor(pool, pool, 760)
-      expect(total, String(pool)).toBeLessThanOrEqual(760)
-      expect(total, String(pool)).toBeGreaterThan(0)
+  it('thins the picture as a search narrows inside one step', () => {
+    const lit = [POOL, 2_000_000, 500_000, 130_000].map((count) => scale(count).lit)
+    for (let i = 1; i < lit.length; i++) expect(lit[i]).toBeLessThan(lit[i - 1])
+  })
+
+  it('steps a power of ten finer rather than letting the picture go blank', () => {
+    // The flaw this fixes: at a fixed unit every result under 10,000 drew the same lone
+    // figure, so $100k and $500k were indistinguishable.
+    const coarse = scale(130_000)
+    const stepped = scale(110_000)
+    expect(stepped.unit).toBe(coarse.unit / 10)
+    expect(stepped.lit).toBeGreaterThan(coarse.lit)
+  })
+
+  it('never lets the picture stop responding, however narrow the search', () => {
+    // Every one of these is a decade apart, and none collapses to a single mark.
+    for (const count of [900_000, 90_000, 9_000, 900, 90]) {
+      const { lit } = scale(count)
+      expect(lit, String(count)).toBeGreaterThanOrEqual(MIN_LIT)
     }
   })
 
-  it('lights the share of the picture that the people are a share of the pool', () => {
-    const pool = 4_500_000
-    const { lit, total } = scaleFor(450_000, pool, 760)
-    // A tenth of the people, so about a tenth of the figures.
-    expect(Math.abs(lit / total - 0.1)).toBeLessThan(0.01)
+  it('keeps a rare search looking rare even after stepping', () => {
+    // Stepping buys detail, and it must not buy it by making a rare search fill the frame.
+    for (const count of [2_584, 35_308, 300]) {
+      const { lit, total } = scale(count)
+      expect(lit / total, String(count)).toBeLessThan(0.2)
+    }
+  })
+
+  it('never goes finer than one person, or coarser than the pool', () => {
+    expect(scale(3).unit).toBe(1)
+    expect(scale(POOL).unit).toBe(scale(POOL).poolUnit)
   })
 
   it('lights nothing for nobody, and something for anybody', () => {
-    const pool = 4_500_000
-    expect(scaleFor(0, pool, 760).lit).toBe(0)
-    expect(scaleFor(1, pool, 760).lit).toBe(1)
-    // Rounds to nothing at this unit, but "nobody" is a different answer from "not many".
-    expect(scaleFor(4_000, pool, 760).lit).toBe(1)
+    expect(scale(0).lit).toBe(0)
+    expect(scale(1).lit).toBe(1)
   })
 
   it('never lights more of the picture than the picture has', () => {
-    const pool = 4_500_000
-    const { lit, total } = scaleFor(pool * 2, pool, 760)
-    expect(lit).toBeLessThanOrEqual(total)
+    for (const count of [0, 1, 900, POOL, POOL * 2]) {
+      const { lit, total } = scale(count)
+      expect(lit, String(count)).toBeLessThanOrEqual(total)
+    }
+  })
+
+  it('fits the whole pool into the frame at the pool unit', () => {
+    for (const pool of [1_000, 250_000, 4_500_000, 90_000_000]) {
+      const { total } = scaleFor(pool, pool, CAP)
+      expect(total, String(pool)).toBeLessThanOrEqual(CAP)
+      expect(total, String(pool)).toBeGreaterThan(0)
+    }
   })
 })
 
@@ -64,7 +101,7 @@ describe('the crowd', () => {
     }
   })
 
-  it('thins as a real search narrows, and never the other way', () => {
+  it('never leaves a real search with a picture that says nothing', () => {
     const pool = totalPopulation()
     const counts = [
       countMatching(DEFAULT_FILTERS),
@@ -72,10 +109,12 @@ describe('the crowd', () => {
       countMatching({ ...DEFAULT_FILTERS, sex: 'male', minIncome: 100_000 }),
       countMatching({ ...DEFAULT_FILTERS, sex: 'male', minIncome: 100_000, praysFiveDaily: true }),
     ]
-    const lit = counts.map((c) => layoutCrowd(c, pool).lit)
-    for (let i = 1; i < counts.length; i++) {
-      expect(counts[i]).toBeLessThanOrEqual(counts[i - 1])
-      expect(lit[i]).toBeLessThanOrEqual(lit[i - 1])
+    for (let i = 1; i < counts.length; i++) expect(counts[i]).toBeLessThanOrEqual(counts[i - 1])
+    // Counts fall by orders of magnitude here. The lit marks must not, because a picture that
+    // is one figure at every step has stopped answering the question.
+    for (const count of counts) {
+      const { lit } = layoutCrowd(count, pool)
+      expect(lit, String(count)).toBeGreaterThanOrEqual(MIN_LIT)
     }
   })
 
@@ -93,6 +132,8 @@ describe('the crowd', () => {
     })
     const { lit, total } = layoutCrowd(narrow, pool)
     expect(narrow).toBeGreaterThan(0)
-    expect(lit).toBeLessThan(total * 0.02)
+    // Visible enough to count, small enough to read as rare.
+    expect(lit).toBeGreaterThanOrEqual(MIN_LIT)
+    expect(lit / total).toBeLessThan(0.1)
   })
 })

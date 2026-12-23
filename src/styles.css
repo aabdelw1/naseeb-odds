@@ -942,6 +942,54 @@ body {
   gap: 8px;
 }
 
+/*
+ * The unit, and the moment it changes. A step in the scale makes the crowd jump from thinning
+ * to suddenly fuller, so it gets a pop and a colour rather than quietly relabelling itself.
+ */
+.legend-unit {
+  transition: color 320ms ease;
+}
+
+.legend-unit--changed {
+  color: var(--gold);
+  font-weight: 600;
+  animation: unit-pop 640ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes unit-pop {
+  0% {
+    transform: scale(1);
+  }
+
+  32% {
+    transform: scale(1.16);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+.legend-shift {
+  color: var(--gold);
+  animation:
+    shift-in 280ms ease-out both,
+    shift-out 420ms ease-in 1980ms both;
+}
+
+@keyframes shift-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
+@keyframes shift-out {
+  to {
+    opacity: 0;
+  }
+}
+
 .legend-icon {
   width: 16px;
   height: 16px;
@@ -1168,6 +1216,15 @@ body.showing-about #root {
   .tabs::before,
   .segmented::before {
     transition: none;
+  }
+
+  /* The colour and the words still carry the scale change; only the movement goes. */
+  .legend-unit--changed {
+    animation: none;
+  }
+
+  .legend-shift {
+    animation: shift-out 420ms ease-in 1980ms both;
   }
 }
 

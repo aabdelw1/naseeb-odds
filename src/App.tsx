@@ -25,6 +25,7 @@ import { logSearch, SEARCH_SETTLE_MS } from './lib/searchLogClient'
 import { searchUrl, URL_UPDATE_DELAY_MS, writeSearchUrl } from './lib/urlSync'
 import { changedSettings, fromSearchParams, toSearchParams, type SearchState } from './lib/urlState'
 import { useIsVisible } from './lib/useIsVisible'
+import { useScaleShift } from './lib/useScaleShift'
 import { useTweenedNumber } from './lib/useTweenedNumber'
 
 /** What to call the people a search is drawn from. `short` is for the phone count bar. */
@@ -65,6 +66,10 @@ export default function App() {
   // comes back rather than leaving a trap for whoever flips it.
   const showMap = !bayArea
   const activeView: ViewMode = showMap ? view : 'people'
+  const activeScale = activeView === 'people' ? layout : mapLayout
+  const mark = activeView === 'people' ? 'figure' : 'dot'
+  // Announced rather than left to be noticed: see src/lib/useScaleShift.ts.
+  const scaleShift = useScaleShift(activeScale.unit, activeView)
   const tweenedCount = useTweenedNumber(count)
   const displayedCount = formatCount(Math.round(tweenedCount))
   const countRef = useRef<HTMLDivElement>(null)
@@ -215,7 +220,10 @@ export default function App() {
             search for brothers. */}
         {count > 0 && (
           <div className="legend">
-            <span className="legend-item">
+            <span
+              className={`legend-item legend-unit${scaleShift ? ' legend-unit--changed' : ''}`}
+              aria-live="polite"
+            >
               {/* Coloured for who is being counted, so the unit marker is not green while every
                   lit figure in the crowd is pink. */}
               {activeView === 'people' ? (
@@ -223,9 +231,19 @@ export default function App() {
               ) : (
                 <span className="legend-dot" />
               )}
-              = {formatCount(activeView === 'people' ? layout.unit : mapLayout.unit)}{' '}
-              {(activeView === 'people' ? layout.unit : mapLayout.unit) === 1 ? 'person' : 'people'}
+              = {formatCount(activeScale.unit)} {activeScale.unit === 1 ? 'person' : 'people'}
             </span>
+            {/* Only while it is news. The crowd just got fuller off the back of a narrower
+                search, and this is the sentence that stops that reading as good news. */}
+            {scaleShift && (
+              <span className="legend-shift">
+                {scaleShift === 'in' ? (
+                  <>Zoomed in &middot; more {mark}s, not more people</>
+                ) : (
+                  <>Zoomed out &middot; fewer {mark}s, not fewer people</>
+                )}
+              </span>
+            )}
             {activeView === 'people' && filters.sex !== 'female' && (
               <span className="legend-item">
                 <span className="legend-dot legend-dot--brother" />

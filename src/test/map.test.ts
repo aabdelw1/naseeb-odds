@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DOTS, MAP_HEIGHT, MAP_WIDTH, STATE_PATHS } from '../data/usMap'
 import { MAP_DOTS, layoutMap } from '../lib/mapLayout'
+import { MIN_LIT } from '../lib/crowdScale'
 import { DEFAULT_FILTERS, countMatching } from '../lib/filters'
 import { ESTIMATE_LEVELS } from '../data/estimates'
 import { totalPopulation } from '../lib/filters'
@@ -83,19 +84,24 @@ describe('the generated map', () => {
 describe('the map scale', () => {
   const total = totalPopulation()
 
-  it('reads the unit from the pool, not from the result', () => {
-    // The whole point of the change: narrowing a search must not rescale the picture, or the
-    // lit share means nothing. Every one of these sits on the same unit.
-    const units = [44, 5_000, 200_000, total].map((count) => layoutMap(count, total).unit)
+  it('holds the pool unit while the picture still has something to show', () => {
+    const units = [total, 1_000_000, 200_000, 20_000].map((count) => layoutMap(count, total).unit)
     expect(new Set(units).size).toBe(1)
   })
 
-  it('lights a share of the pool that matches the share of the people', () => {
+  it('lights a share of the map that matches the share of the people', () => {
     // The bug this replaced: layoutMap(2584) used to light 2,584 of 5,500 dots, so a search
     // matching 0.06% of Muslims in America lit nearly half the country.
     const { lit, total: drawn } = layoutMap(2_584, total)
-    expect(lit / drawn).toBeLessThan(0.01)
+    expect(lit / drawn).toBeLessThan(0.05)
     expect(lit).toBeGreaterThan(0)
+  })
+
+  it('steps finer rather than letting the map go blank', () => {
+    // Without stepping, every search under one unit drew the same lone dot.
+    for (const count of [900_000, 90_000, 9_000, 900, 90]) {
+      expect(layoutMap(count, total).lit, String(count)).toBeGreaterThanOrEqual(MIN_LIT)
+    }
   })
 
   it('never asks for more dots than exist', () => {
@@ -107,36 +113,38 @@ describe('the map scale', () => {
     }
   })
 
-  it('keeps one dot showing for anyone at all, and none for nobody', () => {
-    // A result of 400 people at 1,000 a dot rounds to nothing, and "nobody" is a different
-    // answer from "not many".
+  it('lights nothing for nobody, and something for anybody', () => {
     expect(layoutMap(0, total).lit).toBe(0)
     expect(layoutMap(1, total).lit).toBe(1)
-    expect(layoutMap(400, total).lit).toBe(1)
   })
 
-  it('holds the same unit across all three estimates, so the legend does not jump', () => {
-    const units = ESTIMATE_LEVELS.map((estimate) => {
+  it('shows the whole country, all lit, before anything is filtered', () => {
+    for (const estimate of ESTIMATE_LEVELS) {
       const pool = totalPopulation(estimate)
-      return layoutMap(pool, pool).unit
-    })
-    expect(new Set(units).size).toBe(1)
-    // And the fullest view still fills the cloud rather than a corner of it.
+      const { lit, total: drawn, unit, poolUnit } = layoutMap(pool, pool)
+      expect(lit, estimate).toBe(drawn)
+      expect(unit, estimate).toBe(poolUnit)
+    }
+    // And the fullest view fills the cloud rather than a corner of it.
     const pool = totalPopulation('generous')
     expect(layoutMap(pool, pool).total).toBeGreaterThan(MAP_DOTS * 0.9)
   })
 
-  it('never lights more dots as a search narrows', () => {
+  it('thins as a search narrows inside one step', () => {
+    const lit = [total, 1_000_000, 200_000, 20_000].map((count) => layoutMap(count, total).lit)
+    for (let i = 1; i < lit.length; i++) expect(lit[i]).toBeLessThan(lit[i - 1])
+  })
+
+  it('never leaves a real search with a picture that says nothing', () => {
     const counts = [
       countMatching(DEFAULT_FILTERS),
       countMatching({ ...DEFAULT_FILTERS, sex: 'male' }),
       countMatching({ ...DEFAULT_FILTERS, sex: 'male', minIncome: 100_000 }),
       countMatching({ ...DEFAULT_FILTERS, sex: 'male', minIncome: 100_000, praysFiveDaily: true }),
     ]
-    const lit = counts.map((c) => layoutMap(c, total).lit)
-    for (let i = 1; i < counts.length; i++) {
-      expect(counts[i]).toBeLessThanOrEqual(counts[i - 1])
-      expect(lit[i]).toBeLessThanOrEqual(lit[i - 1])
+    for (let i = 1; i < counts.length; i++) expect(counts[i]).toBeLessThanOrEqual(counts[i - 1])
+    for (const count of counts) {
+      expect(layoutMap(count, total).lit, String(count)).toBeGreaterThanOrEqual(MIN_LIT)
     }
   })
 })
