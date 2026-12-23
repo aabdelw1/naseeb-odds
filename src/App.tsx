@@ -4,7 +4,7 @@ import { EstimateSwitch } from './components/EstimateSwitch'
 import { FilterPanel } from './components/FilterPanel'
 import { ViewSwitch, type ViewMode } from './components/ViewSwitch'
 import { layoutMap } from './lib/mapLayout'
-import { layoutCircle, PeopleCircle, PersonIcon, PersonSymbol } from './components/PeopleCircle'
+import { Crowd, layoutCrowd, PersonIcon, PersonSymbol } from './components/Crowd'
 import { SearcherPrompt, useSearcher } from './components/SearcherPrompt'
 import { ShareButton } from './components/ShareButton'
 import type { EstimateLevel } from './data/estimates'
@@ -48,8 +48,14 @@ export default function App() {
   const total = totalPopulation(estimate, filters.region)
   // The count animates every frame, so only recount when the inputs change.
   const count = useMemo(() => countMatching(filters, estimate), [filters, estimate])
-  const layout = useMemo(() => layoutCircle(count, total), [count, total])
-  const mapLayout = useMemo(() => layoutMap(count), [count])
+  const layout = useMemo(() => layoutCrowd(count, total), [count, total])
+  const mapLayout = useMemo(() => layoutMap(count, total), [count, total])
+  // The crowd's mix of brothers and sisters is the model's, not a guess, so the field reads
+  // true before any filter is touched.
+  const maleShare = useMemo(() => {
+    const men = countMatching({ ...DEFAULT_FILTERS, region: filters.region, sex: 'male' }, estimate)
+    return total === 0 ? 0.5 : men / total
+  }, [filters.region, estimate, total])
   // Which picture of the result is showing. The circle answers "how many"; the map answers
   // "where", which is the question people ask next and could not ask before.
   const [view, setView] = useState<ViewMode>('people')
@@ -152,17 +158,26 @@ export default function App() {
     <div className="app">
       <PersonSymbol />
 
+      {/* Three flex children rather than a nested title block, so a phone can reorder them:
+          the name and the share button share the top line and the tagline drops below. */}
       <header className="header">
         <h1>
           Naseeb <span>Odds</span>
         </h1>
         <p>What are the chances of finding your match in the US?</p>
+        <ShareButton text={shareText} placement="results" nudgeKey={count} />
       </header>
 
       <main className="layout">
-        <FilterPanel filters={filters} onChange={setFilters} />
+        <FilterPanel filters={filters} onChange={setFilters}>
+          {/* The estimate is not a filter: it is how big the pool is before any filtering, so
+              it sits under the filters rather than beside the result it moves. */}
+          <EstimateSwitch value={estimate} onChange={setEstimate} bayArea={bayArea} />
+        </FilterPanel>
 
         <section className="results" aria-live="polite">
+          <div className="result-head">
+          <div className="result-numbers">
           <div className="count" ref={countRef}>
             {displayedCount}
           </div>
@@ -181,36 +196,62 @@ export default function App() {
               {oneIn} match <span>the rest of your search</span>
             </div>
           )}
-
-          <EstimateSwitch value={estimate} onChange={setEstimate} bayArea={bayArea} />
-
-          <div className="result-actions">
-            <div className="legend">
-              {activeView === 'people' ? <PersonIcon className="legend-icon" /> : <span className="legend-dot" />}
-              <span>
-                = {formatCount(activeView === 'people' ? layout.unit : mapLayout.unit)}{' '}
-                {(activeView === 'people' ? layout.unit : mapLayout.unit) === 1 ? 'person' : 'people'}
-              </span>
-            </div>
-            <ShareButton text={shareText} placement="results" nudgeKey={count} />
           </div>
-
           {showMap && <ViewSwitch value={view} onChange={setView} />}
+        </div>
 
-          {count === 0 ? (
-            <p className="empty">Nobody left. Maybe lower those standards a little 😅</p>
-          ) : activeView === 'people' ? (
-            <PeopleCircle layout={layout} sex={filters.sex} />
-          ) : (
-            <Suspense fallback={<div className="map-loading" />}>
-              <MapView layout={mapLayout} />
-              {/* The map places people; it does not re-place them per filter. Saying so here
-                  is cheaper than having someone conclude the model knows where Arabs live. */}
-              <p className="map-note">
-                Placed by the 2020 US Religion Census. Every filter thins the whole country evenly.
-              </p>
-            </Suspense>
-          )}
+        {count === 0 ? (
+          <p className="empty">Nobody left. Maybe lower those standards a little 😅</p>
+        ) : activeView === 'people' ? (
+          <Crowd layout={layout} sex={filters.sex} maleShare={maleShare} />
+        ) : (
+          <Suspense fallback={<div className="map-loading" />}>
+            <MapView layout={mapLayout} />
+          </Suspense>
+        )}
+
+        {/* Under the picture, where someone looks once they have seen it rather than before.
+            The key only names what is actually on screen: there are no sisters to explain in a
+            search for brothers. */}
+        {count > 0 && (
+          <div className="legend">
+            <span className="legend-item">
+              {/* Coloured for who is being counted, so the unit marker is not green while every
+                  lit figure in the crowd is pink. */}
+              {activeView === 'people' ? (
+                <PersonIcon className={`legend-icon${filters.sex === 'female' ? ' legend-icon--sister' : ''}`} />
+              ) : (
+                <span className="legend-dot" />
+              )}
+              = {formatCount(activeView === 'people' ? layout.unit : mapLayout.unit)}{' '}
+              {(activeView === 'people' ? layout.unit : mapLayout.unit) === 1 ? 'person' : 'people'}
+            </span>
+            {activeView === 'people' && filters.sex !== 'female' && (
+              <span className="legend-item">
+                <span className="legend-dot legend-dot--brother" />
+                Brothers
+              </span>
+            )}
+            {activeView === 'people' && filters.sex !== 'male' && (
+              <span className="legend-item">
+                <span className="legend-dot legend-dot--sister" />
+                Sisters
+              </span>
+            )}
+            {/* Only when there is in fact a crowd behind the answer: with no filters on, every
+                figure is lit and a key for the unlit ones explains something not on screen. */}
+            {activeView === 'people' ? (
+              layout.lit < layout.total && (
+                <span className="legend-item">
+                  <span className="legend-dot legend-dot--dim" />
+                  Outside your filters
+                </span>
+              )
+            ) : (
+              <span className="legend-item">Placed by the 2020 US Religion Census</span>
+            )}
+          </div>
+        )}
         </section>
       </main>
 

@@ -90,9 +90,11 @@ const EDUCATION_LABELS: Record<MinEducation, string> = {
 interface Props {
   filters: Filters
   onChange: (filters: Filters) => void
+  /** The estimate switch, which sits at the foot of the panel. */
+  children?: ReactNode
 }
 
-export function FilterPanel({ filters, onChange }: Props) {
+export function FilterPanel({ filters, onChange, children }: Props) {
   const [tab, setTab] = useState<FilterTab>('basics')
   const update = (patch: Partial<Filters>) => onChange({ ...filters, ...patch })
   const active = countActive(filters)
@@ -312,6 +314,13 @@ export function FilterPanel({ filters, onChange }: Props) {
       >
         Reset filters
       </button>
+
+      {children && (
+        <div className="panel-foot">
+          <h2>How we count</h2>
+          {children}
+        </div>
+      )}
     </aside>
   )
 }

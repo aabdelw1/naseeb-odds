@@ -94,7 +94,10 @@ The Bay Area is not modeled separately for heights, prayer or conversion; those 
 
 The result is drawn two ways, behind a **People / Map** switch.
 
-- **People** is the circle: icons packed into a disc, each one worth 1, 10, 100 ... people.
+- **People** is the crowd: the whole pool drawn as figures, with the ones who match lit and the
+  rest left in slate. A demanding search is a handful of lit figures among hundreds, which is
+  the thing the old shrinking disc could not show: 276 people and 276,000 filled it identically
+  and only the legend underneath said which you were looking at.
 - **Map** is the same number put where the people actually are. Dot positions are generated at
   build time by [`scripts/build-map.mjs`](scripts/build-map.mjs) from the [2020 US Religion
   Census](https://www.usreligioncensus.org/) via the ARDA: every state gets its published
@@ -105,8 +108,15 @@ The result is drawn two ways, behind a **People / Map** switch.
   the metro table does not reach stays in its state, spread evenly, rather than being given an
   invented city.
 - The cloud is **shuffled**, which is what lets one list serve every search: lighting the first
-  N dots is an unbiased sample of the country, so a search with 2,584 people in it draws 2,584
-  dots, one per person, in the places 2,584 people would be.
+  N dots is an unbiased sample of the country, so the lit dots fall where that many people would.
+- **Both views share one scale**, in [`src/lib/crowdScale.ts`](src/lib/crowdScale.ts), and it is
+  read from the *pool* rather than from the result. That is the whole point: the unit does not
+  move while you filter, so the lit share is a share you can read. The earlier rule took the
+  unit from the result and flattered every search — 2,584 people lit 2,584 of the map's 5,500
+  dots, so six hundredths of one percent of the country lit nearly half of it. The same 2,584
+  now light 3 dots of 4,500, and one figure of 450. The cost is that a result smaller than one
+  unit lights a single mark and narrowing further changes nothing in the picture; the headline
+  and the "1 in N" line carry it from there.
 - **The map does not reshape with the filters.** Narrowing to Arab, or to $250k, thins every
   city by the same proportion, because the model has no geography in it beyond a US / Bay Area
   switch. Lighting up Dearborn for Arab and Minneapolis for Somali would mean ethnicity-by-metro

@@ -36,6 +36,11 @@ describe('the stylesheets', () => {
   }
 
   it('still carries the rule that the stray brace used to swallow', () => {
-    expect(css).toMatch(/\.view-switch\s*\{[^}]*margin:/)
+    // The canary for that bug. It is not about any one declaration, which is why it no longer
+    // looks for the margin the rule happened to carry then: it is about .view-switch having a
+    // rule at all, since the symptom was the whole rule vanishing with nothing to show for it.
+    const rule = css.match(/\.view-switch\s*\{([^}]*)\}/)
+    expect(rule).not.toBeNull()
+    expect(rule?.[1].trim().length).toBeGreaterThan(0)
   })
 })

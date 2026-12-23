@@ -3,6 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      Inter. preconnect so the font request starts beside the HTML rather than after the CSS
+      resolves, and display=swap so the text paints in the system face immediately and never
+      waits on Google.
+    -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    />
     <title>Naseeb Odds – Muslim Marriage Odds Calculator</title>
     <meta name="description" content="A just-for-fun Muslim marriage odds calculator. Filter US Muslims by age, ethnicity, education, deen and more, and watch your pool of matches shrink." />
     <link rel="canonical" href="https://naseebodds.com/" />
@@ -21,7 +32,7 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Naseeb Odds" />
     <meta property="og:title" content="Naseeb Odds – What are the chances of finding your match?" />
-    <meta property="og:description" content="Filter every Muslim in the US by what you're looking for and watch the circle shrink. Muslim marriage odds, just for fun." />
+    <meta property="og:description" content="Filter every Muslim in the US by what you're looking for and watch the crowd thin out. Muslim marriage odds, just for fun." />
     <meta property="og:url" content="https://naseebodds.com/" />
     <meta property="og:image" content="https://naseebodds.com/og-image.png" />
     <meta property="og:image:width" content="1200" />
@@ -135,7 +146,7 @@
     <section id="about" class="about" aria-labelledby="about-title">
       <button type="button" id="about-back" class="about-back" hidden>← Back to the calculator</button>
       <h2 id="about-title">What is Naseeb Odds?</h2>
-      <p>Naseeb Odds is a just-for-fun Muslim marriage odds calculator. It starts with every Muslim in the United States and narrows the pool as you add what you're looking for: brothers or sisters, age, ethnicity, height, marital status, education, income, prayer, sect and more. Every filter shrinks the circle of people, so you can see how rare your perfect match really is.</p>
+      <p>Naseeb Odds is a just-for-fun Muslim marriage odds calculator. It starts with every Muslim in the United States and narrows the pool as you add what you're looking for: brothers or sisters, age, ethnicity, height, marital status, education, income, prayer, sect and more. Every filter dims the crowd, leaving only the people who match lit, so you can see how rare your perfect match really is.</p>
 
       <h2>How the numbers work</h2>
       <p>Instead of multiplying separate percentages, Naseeb Odds models US Muslims so that traits go together the way they do in real life: high earners are mostly degree holders, immigrants are more often married, and young women are more likely than young men to have finished college. The model is tested against every published figure it uses. The results are rough estimates for fun, not facts about any real person.</p>
