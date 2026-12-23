@@ -969,23 +969,31 @@ body {
 }
 
 .about {
-  max-width: 760px;
+  max-width: calc(760px + 27 * var(--grow));
+  font-size: calc(1rem + var(--grow));
   margin: 24px auto 0;
   padding: 0 24px 48px;
   color: var(--muted);
   line-height: 1.6;
 }
 
+/* Grows on bigger screens exactly as the guides do; see public/article.css. */
+@media (min-width: 1281px) {
+  .about {
+    --grow: clamp(0px, (100vw - 1280px) * 0.0035, 4px);
+  }
+}
+
 .about h2 {
   margin: 32px 0 8px;
   color: var(--text);
-  font-size: 1.2rem;
+  font-size: calc(1.2rem + var(--grow));
 }
 
 .about h3 {
   margin: 20px 0 4px;
   color: var(--text);
-  font-size: 1rem;
+  font-size: calc(1rem + var(--grow));
 }
 
 .about p {
