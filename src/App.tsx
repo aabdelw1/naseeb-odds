@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { DEBUG_ENABLED, DebugButton } from './components/DebugButton'
 import { EstimateSwitch } from './components/EstimateSwitch'
 import { FilterPanel } from './components/FilterPanel'
+import { ViewSwitch, type ViewMode } from './components/ViewSwitch'
+import { layoutMap } from './lib/mapLayout'
 import { layoutCircle, PeopleCircle, PersonIcon, PersonSymbol } from './components/PeopleCircle'
 import { SearcherPrompt, useSearcher } from './components/SearcherPrompt'
 import { ShareButton } from './components/ShareButton'
@@ -25,6 +27,9 @@ import { useIsVisible } from './lib/useIsVisible'
 import { useTweenedNumber } from './lib/useTweenedNumber'
 
 /** What to call the people a search is drawn from. `short` is for the phone count bar. */
+// ~70KB of generated geography. Nobody pays for it until they press Map.
+const MapView = lazy(() => import('./components/MapView').then((m) => ({ default: m.MapView })))
+
 const GROUP: Record<SexFilter, { full: string; short: string }> = {
   any: { full: 'Muslims', short: 'Muslims' },
   male: { full: 'Muslim men', short: 'men' },
@@ -43,6 +48,16 @@ export default function App() {
   // The count animates every frame, so only recount when the inputs change.
   const count = useMemo(() => countMatching(filters, estimate), [filters, estimate])
   const layout = useMemo(() => layoutCircle(count, total), [count, total])
+  const mapLayout = useMemo(() => layoutMap(count), [count])
+  // Which picture of the result is showing. The circle answers "how many"; the map answers
+  // "where", which is the question people ask next and could not ask before.
+  const [view, setView] = useState<ViewMode>('people')
+  // The dot cloud is the whole country, so a Bay Area search has nowhere honest to put itself:
+  // it would scatter nine counties' worth of people from Seattle to Miami. That option is
+  // hidden today (SHOW_REGION_FILTER in FilterPanel), and this keeps the map right if it
+  // comes back rather than leaving a trap for whoever flips it.
+  const showMap = !bayArea
+  const activeView: ViewMode = showMap ? view : 'people'
   const tweenedCount = useTweenedNumber(count)
   const displayedCount = formatCount(Math.round(tweenedCount))
   const countRef = useRef<HTMLDivElement>(null)
@@ -170,18 +185,30 @@ export default function App() {
 
           <div className="result-actions">
             <div className="legend">
-              <PersonIcon className="legend-icon" />
+              {activeView === 'people' ? <PersonIcon className="legend-icon" /> : <span className="legend-dot" />}
               <span>
-                = {formatCount(layout.unit)} {layout.unit === 1 ? 'person' : 'people'}
+                = {formatCount(activeView === 'people' ? layout.unit : mapLayout.unit)}{' '}
+                {(activeView === 'people' ? layout.unit : mapLayout.unit) === 1 ? 'person' : 'people'}
               </span>
             </div>
             <ShareButton text={shareText} placement="results" nudgeKey={count} />
           </div>
 
+          {showMap && <ViewSwitch value={view} onChange={setView} />}
+
           {count === 0 ? (
             <p className="empty">Nobody left. Maybe lower those standards a little 😅</p>
-          ) : (
+          ) : activeView === 'people' ? (
             <PeopleCircle layout={layout} sex={filters.sex} />
+          ) : (
+            <Suspense fallback={<div className="map-loading" />}>
+              <MapView layout={mapLayout} />
+              {/* The map places people; it does not re-place them per filter. Saying so here
+                  is cheaper than having someone conclude the model knows where Arabs live. */}
+              <p className="map-note">
+                Placed by the 2020 US Religion Census. Every filter thins the whole country evenly.
+              </p>
+            </Suspense>
           )}
         </section>
       </main>
