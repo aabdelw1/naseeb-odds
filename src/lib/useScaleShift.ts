@@ -1,29 +1,56 @@
 import { useEffect, useRef, useState } from 'react'
 
-export type ScaleShift = 'in' | 'out' | null
+/** How long the legend marks a change for. One short burst, then back to normal. */
+export const BURST_MS = 560
+
+export interface ScaleMoment {
+  unit: number
+  scope: string
+}
 
 /**
- * Flags a change of unit for a moment, so the legend can say so and then go quiet.
+ * The token to show next, or null to stay quiet.
  *
- * Without this the crowd gets suddenly fuller right after a filter made the search narrower,
- * and the only hint is a number in the legend quietly changing from 10,000 to 1,000. Read at a
- * glance that is "more people matched", which is backwards.
+ * It is a counter rather than a flag or a direction, and that is the whole point. Setting a
+ * flag that is already set changes no state, so React does not re-render, so a CSS animation
+ * mid-flight does not restart: stepping 10,000 to 1,000 to 100 animated once instead of twice,
+ * and while the flag stayed up every later change looked like nothing had happened at all.
+ * A fresh token every time means the caller can key off it and always replay from the start.
  *
- * `scope` is the picture the unit belongs to. Switching between people and map changes the
- * unit legitimately, and announcing that as a rescale would be crying wolf.
+ * Both directions count. Coarser is just as confusing as finer, because the crowd thins out at
+ * the moment a filter was removed.
+ *
+ * Scope is the picture the unit belongs to. Switching between people and map changes the unit
+ * legitimately, and marking that as a rescale would be crying wolf.
  */
-export function useScaleShift(unit: number, scope: string, holdMs = 2400): ScaleShift {
-  const previous = useRef({ unit, scope })
-  const [shift, setShift] = useState<ScaleShift>(null)
+export function nextToken(before: ScaleMoment, now: ScaleMoment, fired: number): number | null {
+  if (before.scope !== now.scope) return null
+  if (before.unit === now.unit) return null
+  return fired + 1
+}
+
+/**
+ * Flags a change of unit for one short burst.
+ *
+ * Without it the crowd gets suddenly fuller right after a filter made the search narrower, and
+ * the only hint is a number in the legend quietly going from 10,000 to 1,000. Read at a glance
+ * that is "more people matched", which is backwards.
+ */
+export function useScaleShift(unit: number, scope: string, burstMs = BURST_MS): number | null {
+  const previous = useRef<ScaleMoment>({ unit, scope })
+  const fired = useRef(0)
+  const [token, setToken] = useState<number | null>(null)
 
   useEffect(() => {
     const before = previous.current
     previous.current = { unit, scope }
-    if (before.scope !== scope || before.unit === unit) return
-    setShift(unit < before.unit ? 'in' : 'out')
-    const timer = setTimeout(() => setShift(null), holdMs)
+    const next = nextToken(before, { unit, scope }, fired.current)
+    if (next === null) return
+    fired.current = next
+    setToken(next)
+    const timer = setTimeout(() => setToken(null), burstMs)
     return () => clearTimeout(timer)
-  }, [unit, scope, holdMs])
+  }, [unit, scope, burstMs])
 
-  return shift
+  return token
 }
