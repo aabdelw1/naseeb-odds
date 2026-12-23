@@ -1680,7 +1680,22 @@ body.showing-about #root {
   width: 184px;
 }
 
+.us-map-stack {
+  position: relative;
+}
+
+/* Under the dots, at the map's own size. Drawn at one pixel a speck and scaled up unsmoothed, so
+   the specks stay visible on a sharp screen. */
+.us-map-dust {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
 .us-map {
+  position: relative;
   display: block;
   width: 100%;
   margin: 0 auto;

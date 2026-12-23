@@ -24,6 +24,8 @@ export interface MapScale {
   unit: number
   /** Dots drawn, all of them matches. */
   lit: number
+  /** How much dust to draw behind them, 0 to 1; see MapDust.tsx. */
+  dust: number
 }
 
 /**
@@ -32,10 +34,15 @@ export interface MapScale {
  *
  * Any scale in round steps has to refill the map each time the step changes, which reads as
  * more people after a filter that left fewer. This one never adds a dot for a narrower search.
- * The cost is that every search above the maximum draws the same picture, so there it is the
- * people per dot in the legend that carries the change.
+ * Above the maximum the dots cannot change, so the dust behind them does. It thins by the same
+ * amount each time the search halves, from all of it with nobody filtered out to none of it at
+ * the maximum: in proportion to people, nearly all of it would be gone after two filters.
  */
-export function layoutMap(count: number, maxDots: number): MapScale {
-  if (count <= maxDots) return { unit: 1, lit: Math.max(0, count) }
-  return { unit: Number((count / maxDots).toPrecision(2)), lit: maxDots }
+export function layoutMap(count: number, maxDots: number, everyone: number): MapScale {
+  if (count <= maxDots) return { unit: 1, lit: Math.max(0, count), dust: 0 }
+  return {
+    unit: Number((count / maxDots).toPrecision(2)),
+    lit: maxDots,
+    dust: Math.min(1, Math.log(count / maxDots) / Math.log(everyone / maxDots)),
+  }
 }

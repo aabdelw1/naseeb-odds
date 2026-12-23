@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { DOTS, MAP_HEIGHT, MAP_WIDTH, STATE_PATHS } from '../data/usMap'
 import type { MapScale } from '../lib/mapLayout'
+import { MapDust } from './MapDust'
 
 /**
  * The same result as the people circle, put where the people actually are.
@@ -224,11 +225,14 @@ export function MapView({ layout, maleShare, extraDots }: Props) {
   }, [lit, maleShare, outlines, dots, sexRank])
 
   return (
-    <canvas
-      ref={canvasRef}
-      className="us-map"
-      role="img"
-      aria-label={`Map of the United States: ${lit} dots for the people who match, each ${unit === 1 ? '1 person' : `about ${unit} people`}`}
-    />
+    <div className="us-map-stack">
+      <MapDust dots={dots} outlines={outlines} amount={layout.dust} maleShare={maleShare} phone={!extraDots} />
+      <canvas
+        ref={canvasRef}
+        className="us-map"
+        role="img"
+        aria-label={`Map of the United States: ${lit} dots for the people who match, each ${unit === 1 ? '1 person' : `about ${unit} people`}`}
+      />
+    </div>
   )
 }
