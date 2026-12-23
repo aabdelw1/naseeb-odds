@@ -26,6 +26,7 @@ import { searchUrl, URL_UPDATE_DELAY_MS, writeSearchUrl } from './lib/urlSync'
 import { changedSettings, fromSearchParams, toSearchParams, type SearchState } from './lib/urlState'
 import { useIsVisible } from './lib/useIsVisible'
 import { useScaleShift } from './lib/useScaleShift'
+import { isGlassIn, isLit, isMounted, isWide, useZoomPhase } from './lib/zoomPhase'
 import { funnelFor } from './lib/funnel'
 import { useTweenedNumber } from './lib/useTweenedNumber'
 
@@ -82,9 +83,26 @@ export default function App() {
   const showMap = !bayArea
   const activeView: ViewMode = showMap ? view : 'people'
   const activeScale = activeView === 'people' ? layout : mapLayout
+
+  /*
+   * The zoom opens and closes in stages rather than all at once; see src/lib/zoomPhase.ts.
+   *
+   * Because the glass outlives the answer that called for it - it has to be seen leaving - the
+   * last zoom is held on to. Without it the panel would still be fading out while drawing
+   * nothing, which looks like a bug rather than a goodbye.
+   */
+  const phase = useZoomPhase(layout.zoom !== null)
+  const held = useRef(layout)
+  if (layout.zoom !== null) held.current = layout
+  const wide = isWide(phase)
+  // While the crowd is still aside, it keeps the face it had there: one figure marked and no
+  // matches lit, because the matches are in the glass. They come back as it widens.
+  const crowdLayout = wide && layout.zoom === null ? held.current : layout
+  const glassZoom = layout.zoom ?? held.current.zoom
+
   // Announced rather than left to be noticed: see src/lib/useScaleShift.ts.
   // The map drops to one dot per person in the same regime the crowd opens the glass in.
-  const zoomed = activeView === 'people' && activeScale.zoom !== null
+  const zoomed = activeView === 'people' && wide
   const unitShown = activeScale.zoom !== null ? 1 : activeScale.unit
   const scaleShift = useScaleShift(unitShown, activeView)
   // Only built when it is being looked at: it is one countMatching per active filter.
@@ -201,38 +219,57 @@ export default function App() {
            * figure called out, and that figure opened up at one dot per person. Each panel is
            * true on its own, and the captions say how they fit together.
            */
-          <div className={layout.zoom ? 'picture picture--zoomed' : 'picture'}>
+          <div
+            className={`picture${wide ? ' picture--wide' : ''}${
+              isGlassIn(phase) ? ' picture--glass-in' : ''
+            }`}
+          >
+            {/*
+             * The two pictures share the top row and the captions share the one below, so the
+             * crowd and the glass are centred against each other and not against their own
+             * text. That alignment is what makes the beam true: the marked figure sits dead
+             * centre of the crowd, so the row's middle is the figure the beam comes from.
+             * With the captions in the same cell the crowd rode high and the beam pointed at
+             * empty space about forty pixels above the figure it was meant to be about.
+             */}
             <div className="picture-pool">
               <Crowd
-                layout={layout}
+                layout={crowdLayout}
                 sex={filters.sex}
                 maleShare={maleShare}
-                marked={layout.zoom !== null}
+                marked={wide}
               />
-              {layout.zoom && (
-                <p className="picture-caption">
-                  All {group.full} in {place}. 1 figure = {formatCount(layout.unit)} people.
-                </p>
-              )}
             </div>
-            {layout.zoom && (
+            {isMounted(phase) && glassZoom && (
               <>
-                {/* Drawn from half way down the pool panel, which is where the marked figure
-                    sits, out to the corners of the glass. */}
+                {/* From the middle of the crowd, which is the marked figure, out to the
+                    corners of the glass. */}
                 <svg className="picture-beam" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                   <path d="M0 50 L100 0" />
                   <path d="M0 50 L100 100" />
                 </svg>
                 <div className="picture-glass">
                   <Suspense fallback={<div className="zoom-loading" />}>
-                    <ZoomGlass zoom={layout.zoom} sex={filters.sex} maleShare={maleShare} />
+                    <ZoomGlass
+                      zoom={glassZoom}
+                      sex={filters.sex}
+                      maleShare={maleShare}
+                      showLit={isLit(phase)}
+                    />
                   </Suspense>
-                  <p className="picture-caption">
-                    One of those figures, opened up. 1 dot = 1 person. All{' '}
-                    {formatCount(layout.zoom.lit)} of your matches fit inside it.
-                  </p>
                 </div>
               </>
+            )}
+            {wide && (
+              <p className="picture-caption picture-caption--pool">
+                All {group.full} in {place}. 1 figure = {formatCount(crowdLayout.unit)} people.
+              </p>
+            )}
+            {isMounted(phase) && glassZoom && (
+              <p className="picture-caption picture-caption--glass">
+                One of those figures, opened up. 1 dot = 1 person. All{' '}
+                {formatCount(glassZoom.lit)} of your matches fit inside it.
+              </p>
             )}
           </div>
         ) : activeView === 'bars' ? (
