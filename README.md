@@ -115,13 +115,12 @@ The result is drawn three ways, behind a **Map / People / Bars** switch. The pag
   coarsest unit that fits the whole pool in frame, held still while you filter, so the lit share
   is the real share. When a result is smaller than one figure, that figure is opened up beside
   the crowd at one dot per person.
-- **The map's dots only ever thin**, in [`src/lib/mapLayout.ts`](src/lib/mapLayout.ts). A narrower
-  search never draws more dots than a wider one: about 10,600 for everybody, about a third as
-  many for each ten times fewer people, and one dot per person from 100 down. People per dot
-  slides along with it, so the legend says "≈". It used to step through 500, 200, 100 and so on
-  to 1, and each step refilled the map, so it looked the same until the very end. The curve
-  means the map is not a share, so it draws the matches alone and leaves "out of how many" to
-  the crowd.
+- **The map's scale is a few round steps**, in [`src/lib/mapLayout.ts`](src/lib/mapLayout.ts): 1,000
+  people per dot above 500,000 matches, 500 above 100,000, 100 above 12,500,
+  and from there down **one dot per person**, because 12,500 is all the positions there are. The
+  map thins within a step and refills when the unit changes, so the legend's unit pops at each
+  change ([`src/lib/useScaleShift.ts`](src/lib/useScaleShift.ts)). It draws the matches alone and
+  leaves "out of how many" to the crowd.
 - **The map does not reshape with the filters.** Narrowing to Arab, or to $250k, thins every
   city by the same proportion, because the model has no geography in it beyond a US / Bay Area
   switch. Lighting up Dearborn for Arab and Minneapolis for Somali would mean ethnicity-by-metro

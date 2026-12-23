@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DOTS, MAP_HEIGHT, MAP_WIDTH, STATE_PATHS } from '../data/usMap'
-import { EXACT_BELOW, layoutMap, MAP_DOTS } from '../lib/mapLayout'
+import { layoutMap, MAP_DOTS } from '../lib/mapLayout'
 import { ESTIMATE_LEVELS } from '../data/estimates'
 import { totalPopulation } from '../lib/filters'
 
@@ -84,46 +84,45 @@ describe('the map scale', () => {
   const COUNTS = [0]
   for (let n = 1; n <= totalPopulation('generous'); n = Math.max(n + 1, Math.round(n * 1.01))) COUNTS.push(n)
 
-  it('never draws more dots for a narrower search', () => {
-    // The bug this replaced: units of 500, 200, 100 ... 1 refilled the map at every step, so it
-    // looked the same from two million people down to a few thousand.
-    for (let i = 1; i < COUNTS.length; i++) {
-      const [narrow, wide] = [layoutMap(COUNTS[i - 1]), layoutMap(COUNTS[i])]
-      expect(narrow.lit, String(COUNTS[i])).toBeLessThanOrEqual(wide.lit)
-      expect(narrow.unit, String(COUNTS[i])).toBeLessThanOrEqual(wide.unit)
-    }
-  })
-
-  it('thins enough to see', () => {
-    for (const count of [4_500_000, 450_000, 45_000, 4_500]) {
-      expect(layoutMap(count / 10).lit, String(count)).toBeLessThan(layoutMap(count).lit * 0.45)
-      expect(layoutMap(count / 2).lit, String(count)).toBeLessThan(layoutMap(count).lit * 0.8)
-    }
-  })
-
-  it('gives a small search a dot each', () => {
-    for (const count of [0, 1, 19, EXACT_BELOW]) {
+  it('gives everyone a dot each as soon as they fit', () => {
+    for (const count of [0, 1, 19, 488, 9_599, MAP_DOTS]) {
       expect(layoutMap(count)).toEqual({ unit: 1, lit: count })
     }
+    expect(layoutMap(MAP_DOTS + 1).unit).toBeGreaterThan(1)
   })
 
-  it('still shows where a few thousand people live', () => {
-    // At a fixed 500 people a dot this search was nineteen dots.
-    expect(layoutMap(9_599).lit).toBeGreaterThan(500)
-  })
-
-  it('fits the whole country in the cloud without hitting the ceiling, at every estimate', () => {
+  it('starts at a thousand people a dot, whatever the estimate', () => {
     for (const estimate of ESTIMATE_LEVELS) {
-      const { lit } = layoutMap(totalPopulation(estimate))
-      expect(lit, estimate).toBeLessThan(MAP_DOTS)
-      expect(lit, estimate).toBeGreaterThan(MAP_DOTS * 0.6)
+      expect(layoutMap(totalPopulation(estimate)).unit, estimate).toBe(1000)
     }
   })
 
-  it('names a unit that multiplies back to roughly the people found', () => {
-    for (const count of COUNTS.filter((n) => n >= 1_000)) {
+  it('changes unit only a few times, and only ever to a finer one', () => {
+    // 500, 200, 100, 50, 20, 10, 5, 2, 1 refilled the map so often it never seemed to change.
+    const units = COUNTS.map((count) => layoutMap(count).unit).reverse()
+    expect([...new Set(units)]).toEqual([1000, 500, 100, 1])
+    expect(units).toEqual([...units].sort((a, b) => b - a))
+  })
+
+  it('thins between changes of unit', () => {
+    for (let i = 1; i < COUNTS.length; i++) {
+      const [narrow, wide] = [layoutMap(COUNTS[i - 1]), layoutMap(COUNTS[i])]
+      if (narrow.unit !== wide.unit) continue
+      expect(narrow.lit, String(COUNTS[i])).toBeLessThanOrEqual(wide.lit)
+    }
+  })
+
+  it('draws visibly fewer dots all the way down to the switch to one each', () => {
+    // Real searches from the calculator, each narrower than the last.
+    const dots = [4_499_999, 2_418_260, 222_361, 27_197].map((count) => layoutMap(count).lit)
+    for (let i = 1; i < dots.length; i++) expect(dots[i]).toBeLessThan(dots[i - 1] * 0.65)
+  })
+
+  it('never asks for more dots than exist, and counts out the people found', () => {
+    for (const count of COUNTS) {
       const { lit, unit } = layoutMap(count)
-      expect(Math.abs(lit * unit - count) / count, String(count)).toBeLessThan(0.2)
+      expect(lit).toBeLessThanOrEqual(MAP_DOTS)
+      expect(Math.abs(lit * unit - count), String(count)).toBeLessThanOrEqual(unit / 2)
     }
   })
 })
