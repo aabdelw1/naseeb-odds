@@ -11,10 +11,25 @@ import {
   type FilterTab,
   type Filters,
   type MaritalStatus,
-  type MinEducation,
   type Region,
   type SexFilter,
 } from '../lib/filters'
+import {
+  ALL_ETHNICITIES,
+  ALL_MARITAL_STATUSES,
+  ALL_NATIVITIES,
+  ALL_SECTS,
+} from '../lib/filterOptions'
+import {
+  CONVERT_LABELS,
+  EDUCATION_LABELS,
+  ETHNICITY_LABELS,
+  MARITAL_LABELS,
+  NATIVITY_LABELS,
+  REGION_LABELS,
+  SECT_LABELS,
+  SEX_LABELS,
+} from '../lib/filterLabels'
 import { track } from '../lib/analytics'
 import { pickChip } from '../lib/chips'
 import { formatHeight, formatHeightRange, formatIncome } from '../lib/format'
@@ -30,62 +45,21 @@ const TABS: Option<FilterTab>[] = [
   { value: 'deen', label: 'Deen' },
 ]
 
+/** Options in a given order, named from the shared table so the funnel cannot disagree. */
+function toOptions<T extends string>(labels: Record<T, string>, order: readonly T[]): Option<T>[] {
+  return order.map((value) => ({ value, label: labels[value] }))
+}
+
 /** The Bay Area option is hidden for now; the model and tests still cover it. */
 const SHOW_REGION_FILTER = false
 
-const REGION_OPTIONS: Option<Region>[] = [
-  { value: 'us', label: 'All of the US' },
-  { value: 'bayArea', label: 'Bay Area' },
-]
-
-const SEX_OPTIONS: Option<SexFilter>[] = [
-  { value: 'any', label: 'Anyone' },
-  { value: 'male', label: 'Brothers' },
-  { value: 'female', label: 'Sisters' },
-]
-
-const ETHNICITY_OPTIONS: Option<Ethnicity>[] = [
-  { value: 'arab', label: 'Arab' },
-  { value: 'black', label: 'Black' },
-  { value: 'desi', label: 'Desi' },
-  { value: 'white', label: 'White' },
-  { value: 'other', label: 'Other' },
-]
-
-const MARITAL_OPTIONS: Option<MaritalStatus>[] = [
-  { value: 'neverMarried', label: 'Never married' },
-  { value: 'divorcedNoKids', label: 'Divorced, no kids' },
-  { value: 'divorcedWithKids', label: 'Divorced with kids' },
-  { value: 'widowed', label: 'Widowed' },
-  { value: 'married', label: 'Married' },
-]
-
-const SECT_OPTIONS: Option<Sect>[] = [
-  { value: 'sunni', label: 'Sunni' },
-  { value: 'shia', label: 'Shia' },
-  { value: 'justMuslim', label: 'Just Muslim' },
-  { value: 'other', label: 'Other' },
-]
-
-const NATIVITY_OPTIONS: Option<Nativity>[] = [
-  { value: 'immigrant', label: 'Immigrant' },
-  { value: 'secondGen', label: '2nd gen' },
-  { value: 'thirdGen', label: '3rd gen+' },
-]
-
-const CONVERT_OPTIONS: Option<ConvertFilter>[] = [
-  { value: 'any', label: 'Any' },
-  { value: 'bornMuslim', label: 'Born Muslim' },
-  { value: 'convert', label: 'Convert' },
-]
-
-const EDUCATION_LABELS: Record<MinEducation, string> = {
-  any: 'Any',
-  highSchool: 'High school+',
-  someCollege: 'Some college+',
-  bachelors: "Bachelor's+",
-  graduate: 'Grad degree',
-}
+const REGION_OPTIONS: Option<Region>[] = toOptions(REGION_LABELS, ['us', 'bayArea'])
+const SEX_OPTIONS: Option<SexFilter>[] = toOptions(SEX_LABELS, ['any', 'male', 'female'])
+const ETHNICITY_OPTIONS: Option<Ethnicity>[] = toOptions(ETHNICITY_LABELS, ALL_ETHNICITIES)
+const MARITAL_OPTIONS: Option<MaritalStatus>[] = toOptions(MARITAL_LABELS, ALL_MARITAL_STATUSES)
+const SECT_OPTIONS: Option<Sect>[] = toOptions(SECT_LABELS, ALL_SECTS)
+const NATIVITY_OPTIONS: Option<Nativity>[] = toOptions(NATIVITY_LABELS, ALL_NATIVITIES)
+const CONVERT_OPTIONS: Option<ConvertFilter>[] = toOptions(CONVERT_LABELS, ['any', 'bornMuslim', 'convert'])
 
 interface Props {
   filters: Filters

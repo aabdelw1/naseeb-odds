@@ -1,11 +1,14 @@
 import type { CSSProperties } from 'react'
 
-export type ViewMode = 'people' | 'map'
+export type ViewMode = 'people' | 'map' | 'bars'
 
-const MODES: ViewMode[] = ['people', 'map']
-const LABELS: Record<ViewMode, string> = { people: 'People', map: 'Map' }
+const MODES: ViewMode[] = ['people', 'map', 'bars']
+const LABELS: Record<ViewMode, string> = { people: 'People', map: 'Map', bars: 'Bars' }
 
-/** How many, or where. Same result either way; the dots just stop being abstract. */
+/**
+ * How many, where, or what it cost. The first two are the same result drawn differently; the
+ * third answers a question neither of them can, which is which filter did the damage.
+ */
 export function ViewSwitch({ value, onChange }: { value: ViewMode; onChange: (value: ViewMode) => void }) {
   return (
     <div

@@ -26,12 +26,14 @@ import { searchUrl, URL_UPDATE_DELAY_MS, writeSearchUrl } from './lib/urlSync'
 import { changedSettings, fromSearchParams, toSearchParams, type SearchState } from './lib/urlState'
 import { useIsVisible } from './lib/useIsVisible'
 import { useScaleShift } from './lib/useScaleShift'
+import { funnelFor } from './lib/funnel'
 import { useTweenedNumber } from './lib/useTweenedNumber'
 
 /** What to call the people a search is drawn from. `short` is for the phone count bar. */
 // ~70KB of generated geography. Nobody pays for it until they press Map.
 const MapView = lazy(() => import('./components/MapView').then((m) => ({ default: m.MapView })))
 const ZoomGlass = lazy(() => import('./components/ZoomGlass').then((m) => ({ default: m.ZoomGlass })))
+const FunnelView = lazy(() => import('./components/FunnelView').then((m) => ({ default: m.FunnelView })))
 
 const GROUP: Record<SexFilter, { full: string; short: string }> = {
   any: { full: 'Muslims', short: 'Muslims' },
@@ -85,6 +87,11 @@ export default function App() {
   const zoomed = activeView === 'people' && activeScale.zoom !== null
   const unitShown = activeScale.zoom !== null ? 1 : activeScale.unit
   const scaleShift = useScaleShift(unitShown, activeView)
+  // Only built when it is being looked at: it is one countMatching per active filter.
+  const funnel = useMemo(
+    () => (activeView === 'bars' ? funnelFor(filters, estimate) : []),
+    [activeView, filters, estimate],
+  )
   const tweenedCount = useTweenedNumber(count)
   const displayedCount = formatCount(Math.round(tweenedCount))
   const countRef = useRef<HTMLDivElement>(null)
@@ -228,6 +235,10 @@ export default function App() {
               </>
             )}
           </div>
+        ) : activeView === 'bars' ? (
+          <Suspense fallback={<div className="funnel-loading" />}>
+            <FunnelView steps={funnel} sex={filters.sex} />
+          </Suspense>
         ) : (
           <Suspense fallback={<div className="map-loading" />}>
             <MapView layout={mapLayout} maleShare={maleShare} />
@@ -237,7 +248,7 @@ export default function App() {
         {/* Under the picture, where someone looks once they have seen it rather than before.
             The key only names what is actually on screen: there are no sisters to explain in a
             search for brothers. */}
-        {count > 0 && (
+        {count > 0 && activeView !== 'bars' && (
           <div className="legend">
             {/* The captions under each panel already give both units, so repeating one here
                 would be a third, partial statement of the same thing. */}
