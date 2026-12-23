@@ -916,42 +916,94 @@ body {
  * driven by grid-template-columns on this one element, which is what lets a single transition
  * carry the whole move.
  */
+/*
+ * The zoom, in two rows: the pictures above, their captions below.
+ *
+ * Captions in the same cell as their picture made the crowd ride high, because the glass's
+ * caption is two lines and the crowd's is one, and centring then centred picture-plus-text
+ * rather than picture against picture. The beam, which comes from the middle of its own box,
+ * pointed about forty pixels above the figure it was meant to be about.
+ *
+ * Opening is staged, and the timings here are the ones in src/lib/zoomPhase.ts. A test keeps
+ * the two in step, because nothing here fails if they drift - it just stops looking composed.
+ */
 .picture {
   display: grid;
   grid-template-columns: 1fr 0 0;
+  grid-template-rows: auto auto;
   align-items: center;
   gap: 0;
+  /* SHIFT_MS. The slowest step of the three: it is the one being read. */
   transition:
-    grid-template-columns 620ms cubic-bezier(0.33, 1, 0.68, 1),
-    gap 620ms cubic-bezier(0.33, 1, 0.68, 1);
+    grid-template-columns 700ms cubic-bezier(0.33, 1, 0.68, 1),
+    gap 700ms cubic-bezier(0.33, 1, 0.68, 1);
 }
 
-.picture--zoomed {
+.picture--wide {
   grid-template-columns: minmax(96px, 0.78fr) 34px minmax(0, 1.25fr);
   gap: 0 4px;
 }
 
-.picture-pool,
-.picture-glass {
+.picture-pool {
+  grid-column: 1;
+  grid-row: 1;
   min-width: 0;
 }
 
-/* Collapsed to nothing until the zoom opens, so the grid has something to animate towards. */
-.picture-beam,
-.picture-glass {
-  opacity: 0;
-  transition: opacity 360ms ease 180ms;
+.picture-beam {
+  grid-column: 2;
+  grid-row: 1;
 }
 
-.picture--zoomed .picture-beam,
-.picture--zoomed .picture-glass {
+.picture-glass {
+  grid-column: 3;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.picture-caption--pool {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.picture-caption--glass {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+/*
+ * Nothing of the glass shows until the crowd has finished moving over. Both halves of the
+ * sentence at once read as a glitch: you cannot tell which of the two things moving is the
+ * one to follow.
+ *
+ * HIDE_MS here, REVEAL_MS on the way in - leaving wants less time than arriving, and the
+ * shorter value lives on the base rule because that is the one left standing when the class
+ * comes off.
+ */
+.picture-beam,
+.picture-glass,
+.picture-caption--pool,
+.picture-caption--glass {
+  opacity: 0;
+  transition: opacity 420ms ease;
+}
+
+.picture--glass-in .picture-beam,
+.picture--glass-in .picture-glass,
+.picture--glass-in .picture-caption--glass {
   opacity: 1;
+  transition: opacity 560ms ease;
+}
+
+/* The crowd's own caption belongs to the crowd, so it arrives with the move, not after it. */
+.picture--wide .picture-caption--pool {
+  opacity: 1;
+  transition: opacity 560ms ease 240ms;
 }
 
 .picture-beam {
   align-self: stretch;
   width: 100%;
-  height: 70%;
   overflow: visible;
 }
 
@@ -994,10 +1046,23 @@ body {
 }
 
 @media (max-width: 860px) {
-  /* Side by side stops working long before the glass stops being readable. */
-  .picture--zoomed {
+  /* Side by side stops working long before the glass stops being readable. Stacked, each
+     picture wants its own caption under it rather than a caption row of its own. */
+  .picture--wide {
     grid-template-columns: 1fr;
-    gap: 18px;
+    gap: 0;
+  }
+
+  .picture-pool,
+  .picture-caption--pool,
+  .picture-glass,
+  .picture-caption--glass {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .picture-glass {
+    margin-top: 18px;
   }
 
   .picture-beam {
@@ -1028,22 +1093,66 @@ body {
   list-style: none;
 }
 
+/*
+ * A row arrives and leaves in two beats, and the timings here are the ones in
+ * src/lib/funnelRows.ts, kept in step by a test.
+ *
+ * Arriving: the row opens and fades in (ROW_ENTER_MS), and only once it is there does its bar
+ * run out to where it belongs. Leaving is the same sentence backwards - the bar runs down to
+ * nothing first, which is the filter handing its people back, and then the row folds away.
+ * Both at once is two movements and reads as neither.
+ *
+ * The fold is max-height rather than height, so a label that wraps is not clipped. It starts
+ * a little above the tallest row these ever get, which costs a few frames of nothing at the
+ * top of the fold and is worth it for not having to guess the height.
+ */
 .funnel-row {
+  --row-open: 60px;
   display: grid;
   grid-template-columns: minmax(96px, 0.9fr) minmax(0, 1.9fr) 84px;
   align-items: center;
   gap: 0 14px;
   padding: 7px 0;
-  /* Staggered by position, so adding a filter reads as the list growing downwards rather
-     than as the whole chart flashing at once. */
-  animation: funnel-row-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  overflow: hidden;
+  /* ROW_ENTER_MS, staggered by position, so adding a filter reads as the list growing
+     downwards rather than as the whole chart flashing at once. */
+  animation: funnel-row-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: calc(var(--row) * 45ms);
 }
 
 @keyframes funnel-row-in {
   from {
     opacity: 0;
-    transform: translateY(-8px);
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  to {
+    opacity: 1;
+    max-height: var(--row-open);
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+}
+
+/* ROW_EXIT_MS, held back by ROW_SLIDE_MS so the bar has run down to nothing first. */
+.funnel-row--leaving {
+  animation: funnel-row-out 300ms ease 620ms both;
+  pointer-events: none;
+}
+
+@keyframes funnel-row-out {
+  from {
+    opacity: 1;
+    max-height: var(--row-open);
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+  to {
+    opacity: 0;
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
   }
 }
 
@@ -1066,8 +1175,8 @@ body {
   inset: 0;
   border-radius: 999px;
   transform-origin: left center;
-  /* scaleX, not width: composited, so a dozen bars can move at once for no layout, and each
-     slides from wherever it was to wherever it is going. */
+  /* ROW_SLIDE_MS. scaleX, not width: composited, so a dozen bars can move at once for no
+     layout, and each slides from wherever it was to wherever it is going. */
   transition: transform 620ms cubic-bezier(0.33, 1, 0.68, 1);
 }
 
@@ -1115,6 +1224,7 @@ body {
 @media (max-width: 560px) {
   /* The label needs the full width long before the bar does. */
   .funnel-row {
+    --row-open: 86px;
     grid-template-columns: 1fr auto;
     gap: 4px 12px;
     padding: 9px 0;
@@ -1141,6 +1251,13 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .funnel-row {
     animation: none;
+  }
+
+  /* Still has to go, just without the performance: it is held in the list until its timer
+     says otherwise, and with the animation off there would be nothing to hide it. */
+  .funnel-row--leaving {
+    animation: none;
+    display: none;
   }
 
   .funnel-fill {

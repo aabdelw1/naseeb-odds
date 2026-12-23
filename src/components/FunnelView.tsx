@@ -1,5 +1,6 @@
 import type { SexFilter } from '../lib/filters'
 import { biggestCut, type FunnelStep } from '../lib/funnel'
+import { useFunnelRows } from '../lib/funnelRows'
 import { formatCount, formatOneIn } from '../lib/format'
 
 /**
@@ -15,6 +16,8 @@ import { formatCount, formatOneIn } from '../lib/format'
  * Rows are plain divs with a transform on the fill, so a changed search animates by moving the
  * bars that are still there rather than by rebuilding the list. Keying each row on its filter
  * means React keeps a row that survived a change and only animates the ones that did not.
+ *
+ * Arriving and leaving are staged, a row at a time; see src/lib/funnelRows.ts for why.
  */
 
 interface Props {
@@ -23,6 +26,7 @@ interface Props {
 }
 
 export function FunnelView({ steps, sex }: Props) {
+  const rows = useFunnelRows(steps)
   const worst = biggestCut(steps)
   const colour = sex === 'female' ? 'sister' : 'brother'
   const start = steps[0]?.count ?? 0
@@ -31,12 +35,15 @@ export function FunnelView({ steps, sex }: Props) {
   return (
     <div className="funnel">
       <ol className="funnel-rows">
-        {steps.map((step, index) => {
+        {rows.map((row, index) => {
+          const step = row.step
           const cut = worst !== null && step.key === worst.key
           return (
             <li
               key={step.key}
-              className={`funnel-row${cut ? ' funnel-row--cut' : ''}`}
+              className={`funnel-row${cut ? ' funnel-row--cut' : ''}${
+                row.leaving ? ' funnel-row--leaving' : ''
+              }`}
               // Each row arrives a beat after the one above, so adding a filter reads as the
               // list growing downwards rather than as the whole chart flashing.
               style={{ '--row': index } as React.CSSProperties}
@@ -47,7 +54,9 @@ export function FunnelView({ steps, sex }: Props) {
                   className={`funnel-fill funnel-fill--${cut ? 'cut' : colour}`}
                   // scaleX rather than width: it is composited, so a dozen bars moving at once
                   // costs no layout, and it slides from wherever it was to wherever it goes.
-                  style={{ transform: `scaleX(${Math.max(step.kept, 0.004)})` }}
+                  // A sliver at the floor, so a brutal filter still leaves something to see -
+                  // but a true nothing when the row is arriving or on its way out.
+                  style={{ transform: `scaleX(${row.fill === 0 ? 0 : Math.max(row.fill, 0.004)})` }}
                 />
               </span>
               <span className="funnel-count">{formatCount(step.count)}</span>
