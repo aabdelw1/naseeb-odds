@@ -37,10 +37,10 @@ const MIN_RADIUS_CSS_PX = 0.6
  * dots on an empty country, and at that size they would read as a rendering fault rather than
  * as the answer. Between the two counts the size slides, so no filter makes it jump.
  */
-const LIT_SCALE_MANY = 1.3
+const LIT_SCALE_MANY = 1
 const LIT_SCALE_FEW = 2
 const FEW_DOTS = 50
-const MANY_DOTS = 2500
+const MANY_DOTS = 12500
 
 function litScaleFor(lit: number): number {
   const t = Math.log(Math.max(lit, 1) / FEW_DOTS) / Math.log(MANY_DOTS / FEW_DOTS)
@@ -52,7 +52,7 @@ const FADE_MS = 420
 /** Dots are shuffled, so spreading the start times by index scatters the fade. */
 const STAGGER_MS = 260
 const STAGGER_GROUPS = 90
-/** Alphas are rounded into this many buckets so a frame is a handful of fills, not 12,500. */
+/** Alphas are rounded into this many buckets so a frame is a handful of fills, not 25,000. */
 const BUCKETS = 16
 
 /**
@@ -68,26 +68,29 @@ const easeOut = (t: number) => 1 - Math.pow(1 - t, 3)
  * moves. DOTS is already shuffled geographically and this is independent of that order, which
  * is what keeps the sexes scattered through the country rather than banded by region.
  */
-const SEX_RANK = (() => {
-  const ranks = new Float32Array(DOTS.length)
+function sexRanks(count: number): Float32Array {
+  const ranks = new Float32Array(count)
   let state = 20260214
-  for (let i = 0; i < DOTS.length; i++) {
+  for (let i = 0; i < count; i++) {
     state = (state * 1664525 + 1013904223) >>> 0
     ranks[i] = state / 4294967296
   }
   return ranks
-})()
+}
 
 interface Props {
   layout: MapScale
   /** Share of the pool that is men, so the map's mix is the real one. */
   maleShare: number
+  /** More of the same shuffled cloud, for screens with room for it. */
+  extraDots?: [number, number][]
 }
 
-export function MapView({ layout, maleShare }: Props) {
-  // The matches alone; see src/lib/mapLayout.ts. No pool behind them, because at the finer
-  // units it would not fit in the cloud.
-  const lit = Math.min(layout.lit, DOTS.length)
+export function MapView({ layout, maleShare, extraDots }: Props) {
+  // The matches alone, with no pool behind them; see src/lib/mapLayout.ts.
+  const dots = useMemo(() => (extraDots ? [...DOTS, ...extraDots] : DOTS), [extraDots])
+  const sexRank = useMemo(() => sexRanks(dots.length), [dots])
+  const lit = Math.min(layout.lit, dots.length)
   const unit = layout.unit
   const canvasRef = useRef<HTMLCanvasElement>(null)
   /** Current opacity of every dot, carried across renders so a fade can be interrupted. */
@@ -103,7 +106,7 @@ export function MapView({ layout, maleShare }: Props) {
     if (!canvas) return
     const context = canvas.getContext('2d')
     if (!context) return
-    if (!alphas.current) alphas.current = new Float32Array(DOTS.length)
+    if (!alphas.current) alphas.current = new Float32Array(dots.length)
     const current = alphas.current
     const from = Float32Array.from(current)
     const fromScale = litScale.current
@@ -152,13 +155,13 @@ export function MapView({ layout, maleShare }: Props) {
         female.push(buckets())
       }
       let anyVisible = false
-      for (let i = 0; i < DOTS.length; i++) {
+      for (let i = 0; i < dots.length; i++) {
         const alpha = current[i]
         if (alpha <= 0.02) continue
         anyVisible = true
         const bucket = Math.min(BUCKETS - 1, Math.floor(alpha * BUCKETS))
-        const [x, y] = DOTS[i]
-        const path = (SEX_RANK[i] < maleShare ? male : female)[i % LAYERS][bucket]
+        const [x, y] = dots[i]
+        const path = (sexRank[i] < maleShare ? male : female)[i % LAYERS][bucket]
         // Grows with the dot's own brightness, so it swells as it lights and shrinks as it
         // fades rather than popping between two sizes mid-transition.
         const radius = base * (1 + (litScale.current - 1) * alpha)
@@ -191,10 +194,11 @@ export function MapView({ layout, maleShare }: Props) {
       const elapsed = now - start
       const grown = reduced ? 1 : Math.min(1, Math.max(0, elapsed / FADE_MS))
       litScale.current = fromScale + (toScale - fromScale) * easeOut(grown)
-      let moving = grown < 1
-      for (let i = 0; i < DOTS.length; i++) {
+      let moving = grown < 1 && fromScale !== toScale
+      for (let i = 0; i < dots.length; i++) {
         const target = i < lit ? 1 : 0
-        if (reduced) {
+        // Already there, so not a reason to keep redrawing: above the maximum nothing moves.
+        if (reduced || from[i] === target) {
           current[i] = target
           continue
         }
@@ -217,14 +221,14 @@ export function MapView({ layout, maleShare }: Props) {
       cancelAnimationFrame(frame.current)
       observer.disconnect()
     }
-  }, [lit, maleShare, outlines])
+  }, [lit, maleShare, outlines, dots, sexRank])
 
   return (
     <canvas
       ref={canvasRef}
       className="us-map"
       role="img"
-      aria-label={`Map of the United States: ${lit} dots for the people who match, each ${unit === 1 ? '1 person' : `${unit} people`}`}
+      aria-label={`Map of the United States: ${lit} dots for the people who match, each ${unit === 1 ? '1 person' : `about ${unit} people`}`}
     />
   )
 }

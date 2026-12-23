@@ -4,36 +4,38 @@
  * opening bundle for the sake of one number.
  */
 
-/** Positions in the generated cloud, laid out from the 2020 US Religion Census. */
-export const MAP_DOTS = 12500
+/** The most dots each screen draws: every position in usMap.ts, and usMapDesktop.ts besides. */
+export const PHONE_DOTS = 12_500
+export const DESKTOP_DOTS = 25_000
+
+/** The width the page itself goes to two columns at; see styles.css. */
+const DESKTOP_QUERY = '(min-width: 861px)'
 
 /**
- * People per dot, and the search size each one takes over above. Anything the cloud can hold
- * one for one is drawn that way, so from MAP_DOTS down every dot is a person.
- *
- * Within a step the unit holds still and the map visibly thins, so the steps are few and each
- * runs until the map is sparse. The 500, 200, 100, 50 ... 1 ladder before this refilled so often
- * that two million people and three thousand drew the same picture, and adding a 10 between 100
- * and 1 brings that straight back.
- *
- * The cost is the last change: 12,501 people are 125 dots and 12,500 are 12,500. That is the
- * moment the map stops standing for people and starts showing them, and the legend announces it
- * like any other change of unit; see useScaleShift.ts.
+ * Read once when the page opens rather than followed, so turning a phone or resizing a window
+ * does not redraw the country at a different scale.
  */
-const STEPS = [
-  { above: 500_000, unit: 1000 },
-  { above: 100_000, unit: 500 },
-  { above: MAP_DOTS, unit: 100 },
-]
+export function maxDotsForScreen(): number {
+  return window.matchMedia(DESKTOP_QUERY).matches ? DESKTOP_DOTS : PHONE_DOTS
+}
 
 export interface MapScale {
-  /** People per dot. */
+  /** People per dot, to two figures: exactly 1 once everyone has a dot of their own. */
   unit: number
   /** Dots drawn, all of them matches. */
   lit: number
 }
 
-export function layoutMap(count: number): MapScale {
-  const unit = STEPS.find((step) => count > step.above)?.unit ?? 1
-  return { unit, lit: Math.min(MAP_DOTS, Math.max(0, Math.round(count / unit))) }
+/**
+ * The map stays full while there are more matches than dots, and from there down it is one dot
+ * per person, so it empties exactly as the search does.
+ *
+ * Any scale in round steps has to refill the map each time the step changes, which reads as
+ * more people after a filter that left fewer. This one never adds a dot for a narrower search.
+ * The cost is that every search above the maximum draws the same picture, so there it is the
+ * people per dot in the legend that carries the change.
+ */
+export function layoutMap(count: number, maxDots: number): MapScale {
+  if (count <= maxDots) return { unit: 1, lit: Math.max(0, count) }
+  return { unit: Number((count / maxDots).toPrecision(2)), lit: maxDots }
 }
