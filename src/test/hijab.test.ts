@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { HIJAB } from '../data/religion'
 import { countMatching, DEFAULT_FILTERS } from '../lib/filters'
+import notMarried from '../../public/why-am-i-not-married/index.html?raw'
 import { ADULTS, count, share } from './helpers'
 
 // Pew Research Center (2017): 38% of US Muslim women always wear a headcover in public and 5%
@@ -109,5 +110,23 @@ describe('hijab', () => {
     const wearing = count({ wearsHijab: true }, WOMEN)
     expect(wearing).toBeGreaterThan(0)
     expect(wearing).toBeLessThan(count({}, WOMEN))
+  })
+})
+
+describe('the sisters\' guide', () => {
+  // The guide is plain HTML, so nothing else notices when a change to the model leaves it behind.
+  it('quotes the shares the model gives', () => {
+    const sisters = { ...DEFAULT_FILTERS, ageMin: 22, ageMax: 28, sex: 'female' as const, marital: ['neverMarried' as const] }
+    const rows = [
+      ['At least 5ft 4in', { heightMin: 64 }],
+      ['Has a degree', { minEducation: 'bachelors' as const }],
+      ['At the mosque weekly', { mosqueWeekly: true }],
+      ['Prays all five, every day', { praysFiveDaily: true }],
+      ['Wears hijab', { wearsHijab: true }],
+    ] as const
+    for (const [label, filter] of rows) {
+      const percent = (100 * share(filter, {}, sisters)).toFixed(1)
+      expect(notMarried).toContain(`<tr><td>${label}</td><td class="num">${percent}%</td>`)
+    }
   })
 })
