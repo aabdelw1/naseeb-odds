@@ -92,7 +92,7 @@ How many Bay Area Muslims there are is uncertain. [US Religion Census 2020](http
 
 The Bay Area is not modeled separately for heights, prayer or conversion; those follow the national cells. White Muslims there are mostly Afghan, so they earn less than White (mostly Iranian) Muslims nationally.
 
-The result is drawn two ways, behind a **People / Map** switch.
+The result is drawn three ways, behind a **Map / People / Bars** switch. The page opens on the map. Bars shows what each filter cost; the other two draw the result itself:
 
 - **People** is the crowd: the pool drawn as figures, with the ones who match lit and the rest
   left in slate. Picking brothers or sisters chooses *which* crowd you are looking at rather
@@ -131,14 +131,14 @@ The result is drawn two ways, behind a **People / Map** switch.
   city by the same proportion, because the model has no geography in it beyond a US / Bay Area
   switch. Lighting up Dearborn for Arab and Minneapolis for Somali would mean ethnicity-by-metro
   numbers that are mostly not published, so the map says what it is doing underneath it instead.
-- It is ~65KB of generated geography, loaded on demand rather than on first paint, so the
-  opening page is the same weight it was before the map existed.
+- It is ~80KB of generated geography in its own chunk. The page opens on the map, so every
+  visit fetches it, but the count and the filters are usable before it arrives.
 - **It draws on a `<canvas>`, not as SVG**, and the fade is hand-rolled rather than CSS. The
   first version was 5,500 `<circle>` elements with a transition on each, which measured badly:
   changing a filter gave 26 frames in 1.8s with 375ms stalls, against a steady 8.3ms per frame
   in the people view. Animating a class across thousands of SVG nodes means style recalculation
   and paint on all of them at once. On canvas the same change holds 8.3ms with no frame over
-  10ms. Dot alphas are rounded into 16 buckets so a frame is sixteen fills rather than 5,500.
+  10ms. Dot alphas are rounded into 16 buckets so a frame is a few hundred fills at most rather than 12,500.
 
 Filters, in three tabs. Chip groups start on **Any**; tapping chips narrows to just those, and removing them all goes back to Any.
 - **Basics:** gender, age range, ethnicity (Arab / Black / Desi / White / Other), and born in the US (immigrant / 2nd gen / 3rd gen+).
