@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 
-/** How long the legend marks a change for. One short burst, then back to normal. */
-export const BURST_MS = 560
+/**
+ * How long the legend marks a change for. One burst, then back to normal. Long enough to
+ * actually catch the eye: at 560ms it was over before you had looked down at the legend.
+ */
+export const BURST_MS = 840
 
 export interface ScaleMoment {
   unit: number
