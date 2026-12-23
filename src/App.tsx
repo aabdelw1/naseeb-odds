@@ -8,6 +8,7 @@ import { layoutCircle, PeopleCircle, PersonIcon, PersonSymbol } from './componen
 import { SearcherPrompt, useSearcher } from './components/SearcherPrompt'
 import { ShareButton } from './components/ShareButton'
 import type { EstimateLevel } from './data/estimates'
+import { ABOUT_HASH } from './lib/aboutPage'
 import { resultBucket, track, trackSettled } from './lib/analytics'
 import {
   countActive,
@@ -215,15 +216,21 @@ export default function App() {
 
       <footer className="footer">
         <nav className="footer-links">
+          {/*
+           * The sources, the method and the FAQ. Not a page: it is the #about view of this one,
+           * so the address drives it and the browser's back button works. It leads the row
+           * because it is the question a first-time reader asks before any of the rest, and it
+           * is also how the other pages stay reachable: the panel's "Read more" list in
+           * index.html links the brothers' calculator, which this row used to carry itself.
+           */}
+          <a className="learn-more" href={ABOUT_HASH}>
+            What is this?
+          </a>
           <a className="learn-more" href={forBrothers ? '/why-am-i-still-single/' : '/why-am-i-not-married/'}>
             {forBrothers ? 'Why am I still single?' : 'Why am I still not married?'}
           </a>
           <a className="learn-more" href="/dua-for-marriage/">
             Duas for marriage
-          </a>
-          {/* The other calculator. A real navigation, not a hash view, so it is a plain link. */}
-          <a className="learn-more learn-more--aside" href="/how-rare-am-i/">
-            For the boys
           </a>
         </nav>
         <span>
