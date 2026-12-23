@@ -8,6 +8,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "fit": "vite-node scripts/save-fit.mjs",
     "report": "vite-node scripts/report.ts",
     "log:deploy": "npx wrangler@4 deploy --config worker/wrangler.toml",
     "log:migrate": "npx wrangler@4 d1 execute naseeb-odds-searches --remote --config worker/wrangler.toml --file worker/migrations/0002-willing-to-relocate.sql",
