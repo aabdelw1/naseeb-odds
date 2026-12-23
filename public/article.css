@@ -148,6 +148,67 @@ th.num {
   padding-left: 18px;
 }
 
+/*
+ * Linked straight from search results and from the other articles, so a heading must not land
+ * flush against the top of the window when the browser jumps to it.
+ */
+h2[id],
+h3[id] {
+  scroll-margin-top: 24px;
+}
+
+/* Contents. It is what lets a reader skip to the one section they came for, and it is the
+   structure Google reads when it offers those sections as links under the result. */
+.toc {
+  margin: 24px 0 8px;
+  padding: 4px 20px 16px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.toc h2 {
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 18px 0 10px;
+}
+
+.toc ol {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.toc li {
+  margin: 5px 0;
+}
+
+.toc a {
+  color: var(--text);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+
+.toc a:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+/* Numbered instructions, where a section answers a "how do I" question. */
+.steps {
+  margin: 14px 0 22px;
+  padding-left: 22px;
+}
+
+.steps li {
+  margin: 8px 0;
+}
+
+.steps strong {
+  color: var(--text);
+}
+
 footer {
   margin-top: 40px;
   font-size: 0.8rem;

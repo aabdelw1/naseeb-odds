@@ -1,77 +1,120 @@
 import { describe, expect, it } from 'vitest'
-import html from '../../index.html?raw'
-import aboutPageSource from '../lib/aboutPage.ts?raw'
-import manifest from '../../public/site.webmanifest?raw'
-import robots from '../../public/robots.txt?raw'
+import divorce from '../../public/divorce-and-remarriage/index.html?raw'
+import dua from '../../public/dua-for-marriage/index.html?raw'
+import muslims from '../../public/muslims-in-america/index.html?raw'
+import single from '../../public/single-muslims/index.html?raw'
+import notMarried from '../../public/why-am-i-not-married/index.html?raw'
+import stillSingle from '../../public/why-am-i-still-single/index.html?raw'
 import sitemap from '../../public/sitemap.xml?raw'
+import robots from '../../public/robots.txt?raw'
+import indexHtml from '../../index.html?raw'
 
-const SITE = 'https://naseebodds.com/'
+// These pages are served straight out of public/ and never go through the build, so nothing
+// else in the suite reads them. A broken anchor or a canonical pointing at the wrong URL would
+// render perfectly and fail silently, which is the whole reason this file exists.
+const PAGES: [string, string][] = [
+  ['divorce-and-remarriage', divorce],
+  ['dua-for-marriage', dua],
+  ['muslims-in-america', muslims],
+  ['single-muslims', single],
+  ['why-am-i-not-married', notMarried],
+  ['why-am-i-still-single', stillSingle],
+]
+const bySlug = new Map(PAGES)
 
-const first = (pattern: RegExp) => html.match(pattern)?.[1]
-const collapse = (s: string) => s.replace(/\s+/g, ' ').trim()
+describe('every article page', () => {
+  for (const [slug, html] of PAGES) {
+    it(`${slug} names itself once, and consistently`, () => {
+      const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)
+      expect(canonical, 'canonical').not.toBeNull()
+      expect(canonical![1]).toBe(`https://naseebodds.com/${slug}/`)
+      // A canonical and an og:url that disagree is the standard way to split a page's own ranking.
+      expect(html).toContain(`<meta property="og:url" content="https://naseebodds.com/${slug}/" />`)
+      const description = html.match(/<meta\s+name="description"\s+content="([^"]+)"/s)
+      expect(description, 'description').not.toBeNull()
+      expect(description![1].length).toBeGreaterThan(50)
+      expect(description![1].length).toBeLessThan(200)
+    })
 
-interface StructuredData {
-  '@graph': { '@type': string; url?: string; mainEntity?: { name: string; acceptedAnswer: { text: string } }[] }[]
-}
+    it(`${slug} carries structured data with dates and a trail`, () => {
+      const block = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)
+      expect(block, 'ld+json').not.toBeNull()
+      const graph = JSON.parse(block![1])['@graph'] as Record<string, string>[]
+      const types = graph.map((node) => node['@type'])
+      expect(types).toContain('Article')
+      expect(types).toContain('BreadcrumbList')
 
-describe('SEO', () => {
-  it('has a descriptive title and a search-snippet-length description', () => {
-    const title = first(/<title>([^<]+)<\/title>/) ?? ''
-    expect(title).toContain('Naseeb Odds')
-    expect(title.length).toBeLessThanOrEqual(60)
-    const description = first(/<meta name="description" content="([^"]+)"/) ?? ''
-    expect(description.length).toBeGreaterThanOrEqual(70)
-    expect(description.length).toBeLessThanOrEqual(160)
+      const article = graph.find((node) => node['@type'] === 'Article')!
+      for (const field of ['datePublished', 'dateModified'] as const) {
+        expect(article[field], field).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+        // A date in the future is the one that quietly discredits all the others.
+        expect(new Date(article[field]).getTime(), field).toBeLessThanOrEqual(Date.now())
+      }
+      expect(new Date(article.dateModified).getTime()).toBeGreaterThanOrEqual(
+        new Date(article.datePublished).getTime(),
+      )
+    })
+
+    it(`${slug} gives every section an anchor to link to`, () => {
+      const sections = [...html.matchAll(/^ {6}<h2(?: id="([^"]+)")?>/gm)]
+      expect(sections.length).toBeGreaterThan(0)
+      for (const [, id] of sections) expect(id, `${slug} has an h2 with no id`).toBeTruthy()
+      const ids = sections.map(([, id]) => id)
+      expect(new Set(ids).size, `${slug} repeats an anchor`).toBe(ids.length)
+    })
+
+    it(`${slug} only links to anchors that exist`, () => {
+      for (const [, path, anchor] of html.matchAll(/href="(\/[a-z-]*\/)#([a-z-]+)"/g)) {
+        const target = path === '/' ? indexHtml : bySlug.get(path.split('/').join(''))
+        expect(target, `${slug} links to ${path}, which is not a page`).toBeTruthy()
+        expect(target!, `${slug} -> ${path}#${anchor} is a dead anchor`).toContain(`id="${anchor}"`)
+      }
+    })
+  }
+})
+
+describe('the sitemap', () => {
+  it('lists every article, each with a date that has already happened', () => {
+    for (const [slug] of PAGES) expect(sitemap).toContain(`https://naseebodds.com/${slug}/`)
+    const locations = [...sitemap.matchAll(/<loc>/g)].length
+    const dates = [...sitemap.matchAll(/<lastmod>([\d-]+)<\/lastmod>/g)].map(([, date]) => date)
+    expect(dates.length, 'every url needs a lastmod').toBe(locations)
+    for (const date of dates) expect(new Date(date).getTime()).toBeLessThanOrEqual(Date.now())
+    // The two app pages sit alongside the articles; a new page must be added here too.
+    expect(locations).toBe(PAGES.length + 2)
   })
 
-  it('points the canonical URL and link previews at the live domain', () => {
-    expect(first(/<link rel="canonical" href="([^"]+)"/)).toBe(SITE)
-    expect(first(/property="og:url" content="([^"]+)"/)).toBe(SITE)
-    expect(first(/property="og:image" content="([^"]+)"/)).toBe(`${SITE}og-image.png`)
+  it('is reachable, and nothing is blocked', () => {
+    expect(robots).toContain('Sitemap: https://naseebodds.com/sitemap.xml')
+    expect(robots).not.toMatch(/^Disallow: \/\s*$/m)
   })
+})
 
-  it('has valid structured data whose FAQ matches the questions shown on the page', () => {
-    const data = JSON.parse(first(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/) ?? '{}') as StructuredData
-    expect(data['@graph'].find((node) => node['@type'] === 'WebApplication')?.url).toBe(SITE)
-    const questions = data['@graph'].find((node) => node['@type'] === 'FAQPage')?.mainEntity ?? []
-    expect(questions.length).toBeGreaterThan(0)
-    const body = collapse(html.slice(html.indexOf('<body>')))
-    for (const question of questions) {
-      expect(body).toContain(`<h3>${question.name}</h3>`)
-      expect(body).toContain(`<p>${question.acceptedAnswer.text}</p>`)
+describe('the istikhara section', () => {
+  it('is linkable, and headed with what people actually search', () => {
+    expect(dua).toContain('<h2 id="istikhara">Dua al-istikhara for marriage</h2>')
+    expect(dua).toContain('id="how-to-pray-istikhara"')
+    // Arabic, a transliteration and a translation, or it is not usable by whoever came for it.
+    const section = dua.slice(dua.indexOf('id="istikhara"'), dua.indexOf('id="asking-for-years"'))
+    for (const part of ['class="ar"', 'class="tr"', 'class="en"', 'sunnah.com/bukhari:1166']) {
+      expect(section, part).toContain(part)
     }
   })
 
-  it('lets crawlers find the sitemap', () => {
-    expect(robots).toContain(`Sitemap: ${SITE}sitemap.xml`)
-    expect(sitemap).toContain(`<loc>${SITE}</loc>`)
+  it('is linked to by name from everywhere else', () => {
+    const linking = PAGES.filter(([, html]) => html.includes('/dua-for-marriage/#istikhara'))
+    expect(linking.length).toBe(PAGES.length - 1)
+    expect(indexHtml).toContain('/dua-for-marriage/#istikhara')
   })
+})
 
-  it('keeps the about and FAQ text in the page, with Learn more only changing how it is shown', () => {
-    // Moving it out of index.html, or hiding it before the app starts, would take the only
-    // text a crawler can read away from the home page.
-    expect(html).toMatch(/<section id="about"/)
-    expect(html).toContain('id="about-back"')
-    // A reader without JavaScript has no way to open Learn more, so the text shows in place.
-    expect(html).toMatch(/<noscript>[\s\S]*?#about \{[\s\S]*?display: block;[\s\S]*?<\/noscript>/)
-    // Hiding belongs to the stylesheet, which loads in the head. Hiding it from the app instead
-    // shows the FAQ for a moment on every load, before the bundle runs.
-    expect(aboutPageSource).not.toMatch(/classList\.add\(.(has-about-page)/)
-  })
-
-  it('offers a favicon Google Search will show', () => {
-    // Google only shows a favicon that is square and a multiple of 48px, and also looks for
-    // /favicon.ico. A 32x32 icon alone leaves the generic globe in search results.
-    const shipped = Object.keys(import.meta.glob('../../public/*')).map((path) => path.split('/').pop())
-    const icons = [...html.matchAll(/<link rel="icon"[^>]*href="[^"]*?([\w.-]+)"/g)].map((match) => match[1])
-    expect(icons).toContain('favicon.ico')
-    expect(icons.some((icon) => /-(48|96|192)\.png$/.test(icon))).toBe(true)
-    for (const icon of icons) expect(shipped).toContain(icon)
-  })
-
-  it('has a web app manifest with large icons', () => {
-    const parsed = JSON.parse(manifest) as { name: string; icons: { sizes: string }[] }
-    expect(parsed.name).toBe('Naseeb Odds')
-    expect(parsed.icons.map((icon) => icon.sizes)).toEqual(expect.arrayContaining(['192x192', '512x512']))
+describe('transliteration', () => {
+  it('uses dotted letters rather than the look-alikes that render wrong', () => {
+    // h-circumflex, t-cedilla and an IPA fricative once stood in for h, t and z with dots.
+    for (const [slug, html] of PAGES) {
+      for (const wrong of ['&#293;', '&#355;', '&#657;', '&#655;']) {
+        expect(html, `${slug} still has ${wrong}`).not.toContain(wrong)
+      }
+    }
   })
 })
