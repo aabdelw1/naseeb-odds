@@ -11,9 +11,16 @@ import {
   type Ethnicity,
   type Sex,
 } from '../data/population'
+import {
+  BASE_LOGIT,
+  INCOME_SLOPE,
+  OWNER_SHIFT,
+  REFERENCE_INCOME,
+  THRESHOLD_UPLIFT,
+} from '../data/relocation'
 import { PRACTICE_CORRELATION } from '../data/religion'
 import { ALL_MARITAL_STATUSES, type Filters, type Region } from './filterOptions'
-import { BAY_AREA_CELLS, CELLS, incomeShare } from './model'
+import { BAY_AREA_CELLS, CELLS, incomeShare, type Cell } from './model'
 import { logit, normalCdf, sigmoid } from './stats'
 
 export * from './filterOptions'
@@ -38,6 +45,7 @@ export function impliesAdults(filters: Filters): boolean {
     filters.mosqueWeekly ||
     filters.wearsHijab ||
     filters.ownsBusiness ||
+    filters.willingToRelocate ||
     filters.marital.length !== ALL_MARITAL_STATUSES.length ||
     filters.minEducation !== 'any'
   )
@@ -88,6 +96,11 @@ export function countMatching(filters: Filters, estimate: EstimateLevel = 'reali
         filters.ownsBusiness ? 'owners' : 'all',
       )
     }
+    // Relocation reads the income the search is asking for, not the share above it, so it
+    // goes after the income term rather than inside it.
+    if (filters.willingToRelocate) {
+      share *= relocationShare(cell, filters.minIncome, filters.ownsBusiness, earningsFactor)
+    }
     const practices: number[] = []
     if (filters.praysFiveDaily) practices.push(practice(cell.praysFiveDaily))
     if (filters.mosqueWeekly) practices.push(practice(cell.mosqueWeekly))
@@ -116,6 +129,37 @@ function allPractices(chances: number[]): number {
     const independent = both * chance
     return independent + PRACTICE_CORRELATION * (Math.min(both, chance) - independent)
   })
+}
+
+/**
+ * Share of a cell willing to move city for a marriage.
+ *
+ * Log-odds, so the three shifts compose and the result cannot leave (0, 1): a base per sex,
+ * a slope on earnings, and a penalty for running a business. See src/data/relocation.ts, which
+ * is candid that the levels here are the one guess in a model otherwise pinned to published
+ * figures.
+ *
+ * The earnings term reads the income the SEARCH asked for, lifted by THRESHOLD_UPLIFT, and
+ * never drops below the cell's own median: asking for $500k selects a different group than
+ * asking for nothing, but asking for $20k of a cell that already earns $60k selects nobody new.
+ *
+ * `ownersOnly` is the business-owner filter. With it on, everyone counted is an owner and
+ * takes the penalty; with it off the cell is a blend of owners and everyone else, so the two
+ * rates are mixed in the proportion the cell actually holds. Non-earners are left at their
+ * cell's rate, which probably understates them: someone with no job has none to give up.
+ */
+function relocationShare(cell: Cell, minIncome: number, ownersOnly: boolean, earningsFactor: number): number {
+  const median = cell.medianIncome * earningsFactor
+  const asked = minIncome > 0 ? minIncome * THRESHOLD_UPLIFT : 0
+  const typical = Math.max(asked, median)
+  if (typical <= 0) return sigmoid(BASE_LOGIT[cell.sex])
+  const base = BASE_LOGIT[cell.sex] + INCOME_SLOPE * Math.log10(typical / REFERENCE_INCOME)
+  const owner = sigmoid(base + OWNER_SHIFT)
+  if (ownersOnly) return owner
+  // Only earners can be owners, so the share carrying the penalty is the cell's owner rate
+  // among earners, scaled by how many earn at all.
+  const owners = cell.earners * cell.ownsBusiness
+  return owners * owner + (1 - owners) * sigmoid(base)
 }
 
 type HeightShares = Record<Sex, Record<Ethnicity, Record<Birthplace, number>>>

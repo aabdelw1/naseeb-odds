@@ -62,6 +62,8 @@ export interface Filters {
   minIncome: number
   /** Runs a business of his or her own, incorporated or not. Adults with earnings. */
   ownsBusiness: boolean
+  /** Would move city for a marriage. Adults; see src/data/relocation.ts for how soft this is. */
+  willingToRelocate: boolean
   praysFiveDaily: boolean
   mosqueWeekly: boolean
   /** Applies to women only; brothers in the same search are left alone. */
@@ -85,6 +87,7 @@ export const DEFAULT_FILTERS: Filters = {
   marital: ALL_MARITAL_STATUSES,
   minIncome: 0,
   ownsBusiness: false,
+  willingToRelocate: false,
   praysFiveDaily: false,
   mosqueWeekly: false,
   wearsHijab: false,
@@ -113,6 +116,7 @@ export function countActive(filters: Filters): Record<FilterTab, number> {
       filters.minEducation !== 'any',
       filters.minIncome > 0,
       filters.ownsBusiness,
+      filters.willingToRelocate,
     ]),
     deen: active([
       filters.praysFiveDaily,
