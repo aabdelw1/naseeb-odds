@@ -516,24 +516,6 @@ body {
 }
 
 /*
- * How rare the search is among the people named on the line above. This is the figure people
- * came for, so it is the one that is set in type rather than a percentage nobody can picture.
- */
-.count-rate {
-  margin-top: 10px;
-  color: var(--text);
-  font-size: 1.3rem;
-  font-weight: 700;
-  text-wrap: balance;
-}
-
-/* The tail of the sentence, quieter so the figure still carries the line. */
-.count-rate span {
-  color: var(--muted);
-  font-weight: 600;
-}
-
-/*
  * Five tabs rather than three. Grid items default to min-width: auto, so a tab with a count on
  * it refused to shrink to its share and pushed the last one out of the bar; min-width: 0 lets
  * every column keep to its fifth. The count drops its pill here and rides along as a coloured
@@ -950,10 +932,16 @@ body {
   transition: color 320ms ease;
 }
 
+/*
+ * The whole announcement, now that the wording is gone: the unit goes gold and pops, then
+ * settles back. It is the only cue that the crowd got fuller because the scale changed rather
+ * than because more people matched, so it holds the colour for the couple of seconds the hook
+ * keeps the flag up.
+ */
 .legend-unit--changed {
   color: var(--gold);
   font-weight: 600;
-  animation: unit-pop 640ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: unit-pop 760ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes unit-pop {
@@ -967,26 +955,6 @@ body {
 
   100% {
     transform: scale(1);
-  }
-}
-
-.legend-shift {
-  color: var(--gold);
-  animation:
-    shift-in 280ms ease-out both,
-    shift-out 420ms ease-in 1980ms both;
-}
-
-@keyframes shift-in {
-  from {
-    opacity: 0;
-    transform: translateY(5px);
-  }
-}
-
-@keyframes shift-out {
-  to {
-    opacity: 0;
   }
 }
 
@@ -1223,9 +1191,6 @@ body.showing-about #root {
     animation: none;
   }
 
-  .legend-shift {
-    animation: shift-out 420ms ease-in 1980ms both;
-  }
 }
 
 /*
