@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DOTS, MAP_HEIGHT, MAP_WIDTH, STATE_PATHS } from '../data/usMap'
-import { MAP_DOTS, MAP_LIT_MAX, layoutMap, mapScaleFor } from '../lib/mapLayout'
+import { EXACT_BELOW, layoutMap, MAP_DOTS } from '../lib/mapLayout'
 import { ESTIMATE_LEVELS } from '../data/estimates'
 import { totalPopulation } from '../lib/filters'
 
@@ -80,111 +80,50 @@ describe('the generated map', () => {
 })
 
 describe('the map scale', () => {
-  const total = totalPopulation()
-  const COUNTS = [0, 1, 19, 182, 999, 2_584, 9_599, 56_639, 200_000, 1_000_000, 2_081_739]
+  // Every size of search there can be, closely enough spaced to land either side of any step.
+  const COUNTS = [0]
+  for (let n = 1; n <= totalPopulation('generous'); n = Math.max(n + 1, Math.round(n * 1.01))) COUNTS.push(n)
 
-  it('never shows a larger share than the search really is', () => {
-    /*
-     * The one thing that must hold. A pool drawn a step coarser than the matches in front of
-     * it is a denominator that does not match its numerator, and the picture overstates the
-     * search by the ratio between them - which is how the crowd came to say 2.5% for a search
-     * that was 0.0063% of its pool. Here it cannot happen, because the pool is only drawn at
-     * all when it fits at the same unit as the matches.
-     */
-    for (const count of COUNTS) {
-      const { lit, total: drawn, poolShown } = mapScaleFor(count, total)
-      if (!poolShown) continue
-      const shown = drawn === 0 ? 0 : lit / drawn
-      expect(shown, String(count)).toBeLessThanOrEqual(count / total + 1 / Math.max(drawn, 1))
+  it('never draws more dots for a narrower search', () => {
+    // The bug this replaced: units of 500, 200, 100 ... 1 refilled the map at every step, so it
+    // looked the same from two million people down to a few thousand.
+    for (let i = 1; i < COUNTS.length; i++) {
+      const [narrow, wide] = [layoutMap(COUNTS[i - 1]), layoutMap(COUNTS[i])]
+      expect(narrow.lit, String(COUNTS[i])).toBeLessThanOrEqual(wide.lit)
+      expect(narrow.unit, String(COUNTS[i])).toBeLessThanOrEqual(wide.unit)
     }
   })
 
-  it('draws the pool itself when it draws one at all, never a truncated stand-in', () => {
-    for (const count of COUNTS) {
-      const { total: drawn, unit, poolShown } = mapScaleFor(count, total)
-      if (!poolShown) continue
-      expect(drawn * unit, String(count)).toBeGreaterThanOrEqual(total * 0.9)
+  it('thins enough to see', () => {
+    for (const count of [4_500_000, 450_000, 45_000, 4_500]) {
+      expect(layoutMap(count / 10).lit, String(count)).toBeLessThan(layoutMap(count).lit * 0.45)
+      expect(layoutMap(count / 2).lit, String(count)).toBeLessThan(layoutMap(count).lit * 0.8)
     }
   })
 
-  it('implies no denominator when it cannot draw one', () => {
-    // No pool on screen means no share is being claimed, so "here are the 9,599 and here is
-    // where they live" stays true however many dots that takes.
-    for (const count of COUNTS) {
-      const scale = mapScaleFor(count, total)
-      if (scale.poolShown) continue
-      expect(scale.total, String(count)).toBe(scale.lit)
+  it('gives a small search a dot each', () => {
+    for (const count of [0, 1, 19, EXACT_BELOW]) {
+      expect(layoutMap(count)).toEqual({ unit: 1, lit: count })
     }
   })
 
-  it('fills the country rather than the pool, which is the point of the change', () => {
-    // 9,599 people used to get nine dots, because the unit was picked to make 2.4 million
-    // fit. Nine dots say nothing about where anybody lives.
-    const { lit, unit } = mapScaleFor(9_599, total)
-    expect(unit).toBeLessThan(1000)
-    expect(lit).toBeGreaterThan(500)
+  it('still shows where a few thousand people live', () => {
+    // At a fixed 500 people a dot this search was nineteen dots.
+    expect(layoutMap(9_599).lit).toBeGreaterThan(500)
   })
 
-  it('gives a small search a dot each rather than rounding it away', () => {
-    for (const count of [1, 19, 182, 999]) {
-      const { lit, unit } = mapScaleFor(count, total)
-      expect(unit, String(count)).toBe(1)
-      expect(lit, String(count)).toBe(count)
-    }
-  })
-
-  it('stops short of filling every position, which would be a map of the cloud', () => {
-    for (const count of COUNTS) {
-      const { lit } = mapScaleFor(count, total)
-      expect(lit, String(count)).toBeLessThanOrEqual(MAP_DOTS)
-    }
-    // Only a search that really is most of the country gets most of the country lit.
-    const nearly = mapScaleFor(Math.round(total * 0.02), total)
-    expect(nearly.lit).toBeLessThanOrEqual(MAP_LIT_MAX)
-  })
-
-  it('never asks for more dots than exist', () => {
-    for (const count of [...COUNTS, 5_500, 5_500_000]) {
-      const { lit, total: drawn } = mapScaleFor(count, total)
-      expect(drawn, String(count)).toBeLessThanOrEqual(MAP_DOTS)
-      expect(lit, String(count)).toBeLessThanOrEqual(Math.max(drawn, lit))
-      expect(lit, String(count)).toBeGreaterThanOrEqual(0)
-    }
-  })
-
-  it('shows the whole country, all lit, before anything is filtered', () => {
+  it('fits the whole country in the cloud without hitting the ceiling, at every estimate', () => {
     for (const estimate of ESTIMATE_LEVELS) {
-      const pool = totalPopulation(estimate)
-      const { lit, total: drawn, poolShown } = layoutMap(pool, pool)
-      expect(poolShown, estimate).toBe(true)
-      expect(lit, estimate).toBe(drawn)
-    }
-    const pool = totalPopulation('generous')
-    expect(layoutMap(pool, pool).total).toBeGreaterThan(MAP_DOTS * 0.3)
-  })
-
-  it('thins as a search narrows', () => {
-    // In people, not in dots: a finer unit can raise the dot count as the search shrinks,
-    // which is the whole point, so the dots are not the thing that has to fall.
-    const scales = [total, 1_000_000, 200_000, 20_000].map((count) => mapScaleFor(count, total))
-    for (let i = 1; i < scales.length; i++) {
-      expect(scales[i].lit * scales[i].unit).toBeLessThan(scales[i - 1].lit * scales[i - 1].unit)
+      const { lit } = layoutMap(totalPopulation(estimate))
+      expect(lit, estimate).toBeLessThan(MAP_DOTS)
+      expect(lit, estimate).toBeGreaterThan(MAP_DOTS * 0.6)
     }
   })
 
-  it('lights nothing for nobody, and still draws the country', () => {
-    const empty = mapScaleFor(0, total)
-    expect(empty.lit).toBe(0)
-    expect(empty.poolShown).toBe(true)
-    expect(empty.total).toBeGreaterThan(0)
-  })
-
-  it('counts out roughly the people the search found', () => {
-    for (const count of COUNTS) {
-      const { lit, unit } = mapScaleFor(count, total)
-      if (count === 0) continue
-      expect(lit * unit, String(count)).toBeGreaterThan(count * 0.9)
-      expect(lit * unit, String(count)).toBeLessThan(count * 1.1 + unit)
+  it('names a unit that multiplies back to roughly the people found', () => {
+    for (const count of COUNTS.filter((n) => n >= 1_000)) {
+      const { lit, unit } = layoutMap(count)
+      expect(Math.abs(lit * unit - count) / count, String(count)).toBeLessThan(0.2)
     }
   })
 })

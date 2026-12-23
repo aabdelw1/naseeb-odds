@@ -1685,13 +1685,6 @@ body.showing-about #root {
   width: 100%;
   margin: 0 auto;
   aspect-ratio: 975 / 610;
-  /*
-   * Read by the canvas each frame, so the dots follow the theme rather than hardcoding it.
-   * Canvas has no stylesheet of its own, which is the one thing it gives up against SVG.
-   */
-  /* The pool behind the lit dots. Neutral, because a dot that does not match has no sex
-     worth stating; the crowd makes the same call and the two pictures have to agree. */
-  --map-pool: var(--dim);
 }
 
 .legend-dot {

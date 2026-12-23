@@ -55,7 +55,7 @@ export default function App() {
     [filters.region, filters.sex, estimate],
   )
   const layout = useMemo(() => layoutCrowd(count, pool), [count, pool])
-  const mapLayout = useMemo(() => layoutMap(count, pool), [count, pool])
+  const mapLayout = useMemo(() => layoutMap(count), [count])
   // Everyone in the field is the sex being searched for; with "Anyone" it is the model's own
   // mix rather than a guess.
   const maleShare = useMemo(() => {
@@ -90,13 +90,13 @@ export default function App() {
   const crowdLayout = wide && layout.zoom === null ? held.current : layout
   const glassZoom = layout.zoom ?? held.current.zoom
 
-  // Announced rather than left to be noticed: see src/lib/useScaleShift.ts. The two pictures
-  // cut the population differently - the crowd to fit the pool, the map to fill the country -
-  // so each states its own unit rather than sharing one.
+  // Each picture states its own unit. The crowd's moves in steps, so a change is announced
+  // rather than left to be noticed: see src/lib/useScaleShift.ts. The map's slides with every
+  // filter and its dots only ever thin, so there is nothing to announce.
   const zoomed = activeView === 'people' && wide
   const unitShown =
     activeView === 'people' ? (layout.zoom !== null ? 1 : layout.unit) : mapLayout.unit
-  const scaleShift = useScaleShift(unitShown, activeView)
+  const scaleShift = useScaleShift(activeView === 'people' ? unitShown : 1, activeView)
   // Only built when it is being looked at: it is one countMatching per active filter.
   const funnel = useMemo(
     () => (activeView === 'bars' ? funnelFor(filters, estimate) : []),
@@ -296,7 +296,7 @@ export default function App() {
                 <span className={`legend-dot${filters.sex === 'female' ? ' legend-dot--sister' : ' legend-dot--brother'}`} />
               )}
               <span className="legend-unit-text">
-                = {formatCount(unitShown)} {unitShown === 1 ? 'person' : 'people'}
+                {activeView === 'people' || unitShown === 1 ? '=' : '≈'} {formatCount(unitShown)} {unitShown === 1 ? 'person' : 'people'}
               </span>
             </span>
             )}
@@ -323,18 +323,7 @@ export default function App() {
                 </span>
               )
             ) : (
-              <>
-                {/* Only when the pool is actually behind them. Most searches are drawn too
-                    finely for it to fit, and a key for a crowd that is not on screen explains
-                    nothing - worse, it implies a denominator the picture is not claiming. */}
-                {mapLayout.poolShown && mapLayout.lit < mapLayout.total && (
-                  <span className="legend-item">
-                    <span className="legend-dot legend-dot--dim" />
-                    Outside your filters
-                  </span>
-                )}
-                <span className="legend-item">Placed by the 2020 US Religion Census</span>
-              </>
+              <span className="legend-item">Placed by the 2020 US Religion Census</span>
             )}
           </div>
         )}
