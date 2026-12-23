@@ -3,7 +3,7 @@ import { DEBUG_ENABLED, DebugButton } from './components/DebugButton'
 import { EstimateSwitch } from './components/EstimateSwitch'
 import { FilterPanel } from './components/FilterPanel'
 import { ViewSwitch, type ViewMode } from './components/ViewSwitch'
-import { layoutMap } from './lib/mapLayout'
+import { DESKTOP_DOTS, layoutMap, maxDotsForScreen, type MapScale } from './lib/mapLayout'
 import { Crowd, layoutCrowd, PersonIcon, PersonSymbol } from './components/Crowd'
 import { SearcherPrompt, useSearcher } from './components/SearcherPrompt'
 import { ShareButton } from './components/ShareButton'
@@ -28,9 +28,20 @@ import { isGlassIn, isLit, isMounted, isWide, useZoomPhase } from './lib/zoomPha
 import { funnelFor } from './lib/funnel'
 import { useTweenedNumber } from './lib/useTweenedNumber'
 
-// ~80KB of generated geography. The page opens on it, but it stays its own chunk so the count
-// and the filters are usable before it arrives.
-const MapView = lazy(() => import('./components/MapView').then((m) => ({ default: m.MapView })))
+const MAX_MAP_DOTS = maxDotsForScreen()
+
+// ~80KB of generated geography, and ~50KB more on a desktop. The page opens on it, but it stays
+// in its own chunks so the count and the filters are usable before it arrives.
+const MapView = lazy(async () => {
+  const [{ MapView: View }, extra] = await Promise.all([
+    import('./components/MapView'),
+    MAX_MAP_DOTS === DESKTOP_DOTS ? import('./data/usMapDesktop') : null,
+  ])
+  const extraDots = extra?.DESKTOP_DOTS
+  return {
+    default: (props: { layout: MapScale; maleShare: number }) => <View {...props} extraDots={extraDots} />,
+  }
+})
 const ZoomGlass = lazy(() => import('./components/ZoomGlass').then((m) => ({ default: m.ZoomGlass })))
 const FunnelView = lazy(() => import('./components/FunnelView').then((m) => ({ default: m.FunnelView })))
 
@@ -55,7 +66,7 @@ export default function App() {
     [filters.region, filters.sex, estimate],
   )
   const layout = useMemo(() => layoutCrowd(count, pool), [count, pool])
-  const mapLayout = useMemo(() => layoutMap(count), [count])
+  const mapLayout = useMemo(() => layoutMap(count, MAX_MAP_DOTS), [count])
   // Everyone in the field is the sex being searched for; with "Anyone" it is the model's own
   // mix rather than a guess.
   const maleShare = useMemo(() => {
@@ -91,11 +102,16 @@ export default function App() {
   const glassZoom = layout.zoom ?? held.current.zoom
 
   // Announced rather than left to be noticed: see src/lib/useScaleShift.ts. The two pictures
-  // cut the population differently, so each states its own unit rather than sharing one.
+  // cut the population differently, so each states its own unit rather than sharing one. The
+  // map's slides with every filter, so only its arrival at one person per dot is announced.
   const zoomed = activeView === 'people' && wide
   const unitShown =
     activeView === 'people' ? (layout.zoom !== null ? 1 : layout.unit) : mapLayout.unit
-  const scaleShift = useScaleShift(unitShown, activeView)
+  const mapExact = count <= MAX_MAP_DOTS
+  const scaleShift = useScaleShift(
+    activeView === 'map' ? Number(mapExact) : unitShown,
+    activeView,
+  )
   // Only built when it is being looked at: it is one countMatching per active filter.
   const funnel = useMemo(
     () => (activeView === 'bars' ? funnelFor(filters, estimate) : []),
@@ -295,7 +311,7 @@ export default function App() {
                 <span className={`legend-dot${filters.sex === 'female' ? ' legend-dot--sister' : ' legend-dot--brother'}`} />
               )}
               <span className="legend-unit-text">
-                = {formatCount(unitShown)} {unitShown === 1 ? 'person' : 'people'}
+                {activeView === 'map' && !mapExact ? '≈' : '='} {formatCount(unitShown)} {unitShown === 1 ? 'person' : 'people'}
               </span>
             </span>
             )}

@@ -115,24 +115,23 @@ The result is drawn three ways, behind a **Map / People / Bars** switch. The pag
   coarsest unit that fits the whole pool in frame, held still while you filter, so the lit share
   is the real share. When a result is smaller than one figure, that figure is opened up beside
   the crowd at one dot per person.
-- **The map's scale is a few round steps**, in [`src/lib/mapLayout.ts`](src/lib/mapLayout.ts): 1,000
-  people per dot above 500,000 matches, 500 above 100,000, 100 above 12,500,
-  and from there down **one dot per person**, because 12,500 is all the positions there are. The
-  map thins within a step and refills when the unit changes, so the legend's unit pops at each
-  change ([`src/lib/useScaleShift.ts`](src/lib/useScaleShift.ts)). It draws the matches alone and
-  leaves "out of how many" to the crowd.
+- **The map is full until everyone fits, then one dot per person**, in
+  [`src/lib/mapLayout.ts`](src/lib/mapLayout.ts). It holds 25,000 dots on a desktop and 12,500 on
+  a phone. Above that it stays full and the people per dot in the legend falls; from there down
+  it empties exactly as the search does. It draws the matches alone and leaves "out of how many"
+  to the crowd.
 - **The map does not reshape with the filters.** Narrowing to Arab, or to $250k, thins every
   city by the same proportion, because the model has no geography in it beyond a US / Bay Area
   switch. Lighting up Dearborn for Arab and Minneapolis for Somali would mean ethnicity-by-metro
   numbers that are mostly not published, so the map says what it is doing underneath it instead.
-- It is ~80KB of generated geography in its own chunk. The page opens on the map, so every
+- It is ~80KB of generated geography in its own chunk, and ~50KB more that only a desktop loads. The page opens on the map, so every
   visit fetches it, but the count and the filters are usable before it arrives.
 - **It draws on a `<canvas>`, not as SVG**, and the fade is hand-rolled rather than CSS. The
   first version was 5,500 `<circle>` elements with a transition on each, which measured badly:
   changing a filter gave 26 frames in 1.8s with 375ms stalls, against a steady 8.3ms per frame
   in the people view. Animating a class across thousands of SVG nodes means style recalculation
   and paint on all of them at once. On canvas the same change holds 8.3ms with no frame over
-  10ms. Dot alphas are rounded into 16 buckets so a frame is a few hundred fills at most rather than 12,500.
+  10ms. Dot alphas are rounded into 16 buckets so a frame is a few hundred fills at most rather than 25,000.
 
 **Need ideas?**, a small link beside Reset, opens a row of named one-tap searches ("The aunty's list", "MSA president"), listed in [`src/lib/presets.ts`](src/lib/presets.ts). Each is an ordinary set of filters: tapping one replaces the current search, and it stays lit only while the search is exactly that preset. One that doesn't name a gender keeps whoever is being looked for. Add or rename them there; the tests check each still finds someone and survives a shared link.
 
