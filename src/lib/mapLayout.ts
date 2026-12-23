@@ -1,11 +1,11 @@
 /**
  * Kept apart from src/data/usMap.ts on purpose: App.tsx needs the legend's unit on first
- * paint, and importing it from the map component would pull 65KB of geography into the
+ * paint, and importing it from the map component would pull 80KB of geography into the
  * opening bundle for the sake of one number.
  */
 
 /** Positions in the generated cloud, laid out from the 2020 US Religion Census. */
-export const MAP_DOTS = 5500
+export const MAP_DOTS = 12500
 
 /**
  * The most matches to draw when there is no pool behind them.
@@ -15,7 +15,7 @@ export const MAP_DOTS = 5500
  * search of nine thousand would say "everywhere" when the caption says ten people a dot. Kept
  * under half the positions, so an unreferenced map always looks like the scattering it is.
  */
-export const MAP_LIT_MAX = 2400
+export const MAP_LIT_MAX = 5400
 
 export interface MapScale {
   /** People per dot. */
@@ -32,8 +32,7 @@ export interface MapScale {
  * How finely to cut the map.
  *
  * The map's question is "where", and the unit used to be picked to make the whole pool fit:
- * 2.4 million people in 5,500 positions meant a dot was a thousand people, and a search with
- * 9,599 in it got nine dots. Nine dots say nothing about where anybody lives.
+ * with a dot standing for a thousand people, a search with 9,599 in it got nine dots. Nine dots say nothing about where anybody lives.
  *
  * So the unit is the finest one that draws a legal picture, and a picture is legal when the
  * matches fit in the cloud and either
@@ -51,8 +50,7 @@ export interface MapScale {
  * crowd's question anyway.
  *
  * The ladder is 1, 2, 5 rather than powers of ten. Ten times between steps put a cliff in the
- * middle of the ordinary range - 55,000 filled the country and 56,000 got a tenth as many
- * dots - and the map is the one view where the unit is a detail rather than the point.
+ * middle of the ordinary range - one more person could mean a tenth as many dots - and the map is the one view where the unit is a detail rather than the point.
  */
 const LADDER = [1, 2, 5]
 
