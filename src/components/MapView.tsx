@@ -85,8 +85,8 @@ interface Props {
 }
 
 export function MapView({ layout, maleShare }: Props) {
-  // The matches alone, thinning as the search narrows; see src/lib/mapLayout.ts. No pool
-  // behind them, because the dots are not a share of anything.
+  // The matches alone; see src/lib/mapLayout.ts. No pool behind them, because at the finer
+  // units it would not fit in the cloud.
   const lit = Math.min(layout.lit, DOTS.length)
   const unit = layout.unit
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -224,7 +224,7 @@ export function MapView({ layout, maleShare }: Props) {
       ref={canvasRef}
       className="us-map"
       role="img"
-      aria-label={`Map of the United States: ${lit} dots for the people who match, each ${unit === 1 ? '1 person' : `about ${unit} people`}`}
+      aria-label={`Map of the United States: ${lit} dots for the people who match, each ${unit === 1 ? '1 person' : `${unit} people`}`}
     />
   )
 }

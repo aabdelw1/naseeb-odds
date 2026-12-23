@@ -90,13 +90,12 @@ export default function App() {
   const crowdLayout = wide && layout.zoom === null ? held.current : layout
   const glassZoom = layout.zoom ?? held.current.zoom
 
-  // Each picture states its own unit. The crowd's moves in steps, so a change is announced
-  // rather than left to be noticed: see src/lib/useScaleShift.ts. The map's slides with every
-  // filter and its dots only ever thin, so there is nothing to announce.
+  // Announced rather than left to be noticed: see src/lib/useScaleShift.ts. The two pictures
+  // cut the population differently, so each states its own unit rather than sharing one.
   const zoomed = activeView === 'people' && wide
   const unitShown =
     activeView === 'people' ? (layout.zoom !== null ? 1 : layout.unit) : mapLayout.unit
-  const scaleShift = useScaleShift(activeView === 'people' ? unitShown : 1, activeView)
+  const scaleShift = useScaleShift(unitShown, activeView)
   // Only built when it is being looked at: it is one countMatching per active filter.
   const funnel = useMemo(
     () => (activeView === 'bars' ? funnelFor(filters, estimate) : []),
@@ -296,7 +295,7 @@ export default function App() {
                 <span className={`legend-dot${filters.sex === 'female' ? ' legend-dot--sister' : ' legend-dot--brother'}`} />
               )}
               <span className="legend-unit-text">
-                {activeView === 'people' || unitShown === 1 ? '=' : '≈'} {formatCount(unitShown)} {unitShown === 1 ? 'person' : 'people'}
+                = {formatCount(unitShown)} {unitShown === 1 ? 'person' : 'people'}
               </span>
             </span>
             )}
