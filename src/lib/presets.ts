@@ -1,7 +1,7 @@
 import { ALL_MARITAL_STATUSES, DEFAULT_FILTERS, type Filters } from './filterOptions'
 import { toSearchParams } from './urlState'
 
-// One-tap searches for the top of the filter panel. Each is an ordinary Filters object, so
+// One-tap searches behind "Need ideas?" at the foot of the filter panel. Each is an ordinary Filters object, so
 // everything downstream (count, link, badges, bars) treats it as if it had been set by hand.
 //
 // Only traits the model has. It knows no professions, so the doctor is a graduate degree and a

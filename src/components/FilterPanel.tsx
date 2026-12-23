@@ -71,6 +71,7 @@ interface Props {
 
 export function FilterPanel({ filters, onChange, children }: Props) {
   const [tab, setTab] = useState<FilterTab>('basics')
+  const [showIdeas, setShowIdeas] = useState(false)
   const update = (patch: Partial<Filters>) => onChange({ ...filters, ...patch })
   const active = countActive(filters)
 
@@ -96,25 +97,6 @@ export function FilterPanel({ filters, onChange, children }: Props) {
 
   return (
     <aside className="panel">
-      <Field label="Quick picks">
-        <div className="chips" role="group" aria-label="Quick picks">
-          {PRESETS.map((preset) => {
-            const on = isPresetActive(preset, filters)
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                aria-pressed={on}
-                className={on ? 'chip chip--preset is-active' : 'chip chip--preset'}
-                onClick={() => tapPreset(preset)}
-              >
-                {preset.label}
-              </button>
-            )
-          })}
-        </div>
-      </Field>
-
       {/* --slide-index tells the sliding highlight in styles.css which column to sit over. */}
       <div
         className="tabs"
@@ -303,16 +285,45 @@ export function FilterPanel({ filters, onChange, children }: Props) {
         </p>
       </TabPanel>
 
-      <button
-        type="button"
-        className="reset"
-        onClick={() => {
-          track('reset')
-          onChange(DEFAULT_FILTERS)
-        }}
-      >
-        Reset filters
-      </button>
+      <div className="panel-links">
+        <button
+          type="button"
+          className="reset"
+          onClick={() => {
+            track('reset')
+            onChange(DEFAULT_FILTERS)
+          }}
+        >
+          Reset filters
+        </button>
+        <button
+          type="button"
+          className="reset"
+          aria-expanded={showIdeas}
+          aria-controls="ideas"
+          onClick={() => setShowIdeas(!showIdeas)}
+        >
+          {showIdeas ? 'Hide ideas' : 'Need ideas?'}
+        </button>
+      </div>
+
+      {/* Extras, not a filter: closed until asked for, so the panel opens on the real controls. */}
+      <div className="chips" role="group" aria-label="Search ideas" id="ideas" hidden={!showIdeas}>
+        {PRESETS.map((preset) => {
+          const on = isPresetActive(preset, filters)
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              aria-pressed={on}
+              className={on ? 'chip chip--preset is-active' : 'chip chip--preset'}
+              onClick={() => tapPreset(preset)}
+            >
+              {preset.label}
+            </button>
+          )
+        })}
+      </div>
 
       {children && (
         <div className="panel-foot">

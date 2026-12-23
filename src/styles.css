@@ -220,6 +220,11 @@ body {
   color: var(--text);
 }
 
+/* `display: flex` above would otherwise win over the attribute. */
+.chips[hidden] {
+  display: none;
+}
+
 /* Gold, because a preset sets the whole panel at once where a green chip sets one filter. */
 .chip--preset {
   color: var(--soft);
@@ -406,6 +411,13 @@ body {
   margin: 0;
   font-size: 0.8rem;
   color: var(--muted);
+}
+
+/* Reset on the left, the way in to the search ideas on the right. */
+.panel-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 .reset {
