@@ -109,14 +109,23 @@ The result is drawn two ways, behind a **People / Map** switch.
   invented city.
 - The cloud is **shuffled**, which is what lets one list serve every search: lighting the first
   N dots is an unbiased sample of the country, so the lit dots fall where that many people would.
-- **Both views share one scale**, in [`src/lib/crowdScale.ts`](src/lib/crowdScale.ts), and it is
-  read from the *pool* rather than from the result. That is the whole point: the unit does not
-  move while you filter, so the lit share is a share you can read. The earlier rule took the
-  unit from the result and flattered every search — 2,584 people lit 2,584 of the map's 5,500
-  dots, so six hundredths of one percent of the country lit nearly half of it. The same 2,584
-  now light 3 dots of 4,500, and one figure of 450. The cost is that a result smaller than one
-  unit lights a single mark and narrowing further changes nothing in the picture; the headline
-  and the "1 in N" line carry it from there.
+- **Both views share one scale**, in [`src/lib/crowdScale.ts`](src/lib/crowdScale.ts), and two
+  things decide it.
+  - It starts coarse enough to fit the whole pool in frame, so with nothing filtered the
+    picture is the whole population and every mark is lit. Filtering from there only dims
+    marks, which is what makes the lit share a share you can read. The rule before this took
+    the unit from the *result* and flattered every search: 2,584 people lit 2,584 of the map's
+    5,500 dots, so six hundredths of one percent of the country lit nearly half of it.
+  - But a result smaller than one unit rounds to a single mark, and from there narrowing
+    changes nothing at all — $100k and $500k draw the same lone figure. So once fewer than
+    `MIN_LIT` marks are lit the unit **steps down a power of ten**, the way a map zooms in, and
+    the picture keeps responding the whole way to single people.
+  - A step is a real break: the crowd goes from thinning to suddenly fuller, right after a
+    filter made the search *narrower*. Read at a glance that is "more people matched", which is
+    backwards, so the legend says so — it pops, turns gold, and reads **"Zoomed in · more
+    figures, not more people"** for a couple of seconds
+    ([`src/lib/useScaleShift.ts`](src/lib/useScaleShift.ts)). Switching between people and map
+    changes the unit legitimately and is deliberately not announced.
 - **The map does not reshape with the filters.** Narrowing to Arab, or to $250k, thins every
   city by the same proportion, because the model has no geography in it beyond a US / Bay Area
   switch. Lighting up Dearborn for Arab and Minneapolis for Somali would mean ethnicity-by-metro
