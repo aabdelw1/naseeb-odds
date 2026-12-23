@@ -932,6 +932,11 @@ body {
   transition: color 320ms ease;
 }
 
+/* Wraps just the words, so the weight change has nothing to push around. */
+.legend-unit-text {
+  display: inline-block;
+}
+
 /*
  * The whole announcement, now that the wording is gone: one short burst of gold, then back to
  * normal on its own. The colour lives in the keyframes rather than on the class so the element
@@ -939,27 +944,49 @@ body {
  * and made every change after the first look like nothing had happened.
  */
 .legend-unit--changed {
-  animation: unit-pop 560ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: unit-pop 840ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/*
+ * Scale and weight both, because scale alone was easy to miss on a line of small grey text.
+ * The weight is on a wrapper that does not take part in the legend's layout, so going bold
+ * cannot nudge the keys beside it; only the transform is on the item itself.
+ */
 @keyframes unit-pop {
   0% {
     transform: scale(1);
     color: var(--muted);
   }
 
-  28% {
-    transform: scale(1.18);
+  26% {
+    transform: scale(1.34);
     color: var(--gold);
   }
 
-  55% {
+  62% {
+    transform: scale(1.34);
     color: var(--gold);
   }
 
   100% {
     transform: scale(1);
     color: var(--muted);
+  }
+}
+
+.legend-unit--changed .legend-unit-text {
+  animation: unit-bold 840ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes unit-bold {
+  0%,
+  100% {
+    font-weight: 400;
+  }
+
+  26%,
+  62% {
+    font-weight: 700;
   }
 }
 
@@ -1193,7 +1220,7 @@ body.showing-about #root {
 
   /* The colour still carries the scale change; only the movement goes. */
   .legend-unit--changed {
-    animation: unit-flash 560ms ease;
+    animation: unit-flash 840ms ease;
   }
 
   @keyframes unit-flash {
@@ -1202,8 +1229,8 @@ body.showing-about #root {
       color: var(--muted);
     }
 
-    28%,
-    55% {
+    26%,
+    62% {
       color: var(--gold);
     }
   }

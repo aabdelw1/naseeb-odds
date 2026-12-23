@@ -210,7 +210,9 @@ export default function App() {
               ) : (
                 <span className={`legend-dot${filters.sex === 'female' ? ' legend-dot--sister' : ' legend-dot--brother'}`} />
               )}
-              = {formatCount(activeScale.unit)} {activeScale.unit === 1 ? 'person' : 'people'}
+              <span className="legend-unit-text">
+                = {formatCount(activeScale.unit)} {activeScale.unit === 1 ? 'person' : 'people'}
+              </span>
             </span>
 
             {filters.sex !== 'female' && (
