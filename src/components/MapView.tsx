@@ -16,7 +16,7 @@ import type { MapScale } from '../lib/mapLayout'
  * ethnicity-by-metro numbers that are mostly not published, which would be inventing the most
  * eye-catching part of the picture. The caption says so rather than letting the map imply it.
  *
- * WHY CANVAS, not SVG. This was 5,500 <circle> elements with a CSS transition on each, and it
+ * WHY CANVAS, not SVG. This was once 5,500 <circle> elements with a CSS transition on each, and it
  * was measurably awful: changing a filter dropped the page to 26 frames in 1.8s with stalls of
  * 375ms, against a steady 8.3ms per frame in the people view. Animating a class change across
  * thousands of SVG nodes means style recalculation and paint on all of them at once; taking
@@ -25,19 +25,28 @@ import type { MapScale } from '../lib/mapLayout'
  */
 
 /**
- * Dot radius in viewBox units, and a floor in CSS pixels so it survives a phone. The floor is
- * in CSS pixels, not device pixels: at 2.3 units of a 975-unit map a phone draws a 0.8px
- * smudge, and expressing the floor in the backing store's own pixels just halves it again on
- * any retina screen.
+ * Dot radii in viewBox units, and a floor in CSS pixels so they survive a phone. The floor is
+ * in CSS pixels, not device pixels: expressing it in the backing store's own pixels just halves
+ * it again on any retina screen.
  */
-const RADIUS = 1.9
-const MIN_RADIUS_CSS_PX = 1.0
+const RADIUS = 1.1
+const MIN_RADIUS_CSS_PX = 0.6
 /**
- * Lit dots are drawn larger than the pool behind them. At the shared scale a narrow search is
- * three dots on a map of 4,500, and at the same size as the crowd they would read as a
- * rendering fault rather than as the answer.
+ * Lit dots are drawn larger than the pool behind them, and slightly larger again when there are few.
+ * Thousands of dots have to be fine or the cities clot into blobs, but a narrow search is three
+ * dots on an empty country, and at that size they would read as a rendering fault rather than
+ * as the answer. Between the two counts the size slides, so no filter makes it jump.
  */
-const LIT_RADIUS_SCALE = 1.75
+const LIT_SCALE_MANY = 1.3
+const LIT_SCALE_FEW = 2
+const FEW_DOTS = 50
+const MANY_DOTS = 2500
+
+function litScaleFor(lit: number): number {
+  const t = Math.log(Math.max(lit, 1) / FEW_DOTS) / Math.log(MANY_DOTS / FEW_DOTS)
+  return LIT_SCALE_FEW + (LIT_SCALE_MANY - LIT_SCALE_FEW) * Math.min(1, Math.max(0, t))
+}
+
 const DOT_ALPHA = 0.9
 /** How faint an unmatched member of the pool sits behind the lit ones. */
 const POOL_ALPHA = 0.16
@@ -45,8 +54,14 @@ const FADE_MS = 420
 /** Dots are shuffled, so spreading the start times by index scatters the fade. */
 const STAGGER_MS = 260
 const STAGGER_GROUPS = 90
-/** Alphas are rounded into this many buckets so a frame is a handful of fills, not 5,500. */
+/** Alphas are rounded into this many buckets so a frame is a handful of fills, not 12,500. */
 const BUCKETS = 16
+
+/**
+ * Brothers and sisters are painted in alternating layers. One colour after the other buried
+ * whichever went first wherever dots overlap, so an evenly mixed New York came out all sisters.
+ */
+const LAYERS = 8
 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3)
 
@@ -85,6 +100,8 @@ export function MapView({ layout, maleShare }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   /** Current opacity of every dot, carried across renders so a fade can be interrupted. */
   const alphas = useRef<Float32Array>()
+  /** Current size of a lit dot, carried and eased the same way. */
+  const litScale = useRef(litScaleFor(lit))
   const frame = useRef(0)
 
   const outlines = useMemo(() => STATE_PATHS.map(([, d]) => new Path2D(d)), [])
@@ -97,6 +114,8 @@ export function MapView({ layout, maleShare }: Props) {
     if (!alphas.current) alphas.current = new Float32Array(DOTS.length)
     const current = alphas.current
     const from = Float32Array.from(current)
+    const fromScale = litScale.current
+    const toScale = litScaleFor(lit)
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
     let scale = 1
@@ -136,13 +155,13 @@ export function MapView({ layout, maleShare }: Props) {
       // Three sets of buckets: the pool behind, then brothers and sisters among the lit. The
       // pool stays neutral because a dot that is not matching has no sex worth stating; the
       // crowd view makes the same choice, and the two pictures have to agree.
-      const pool: Path2D[] = []
-      const male: Path2D[] = []
-      const female: Path2D[] = []
-      for (let b = 0; b < BUCKETS; b++) {
-        pool.push(new Path2D())
-        male.push(new Path2D())
-        female.push(new Path2D())
+      const buckets = () => Array.from({ length: BUCKETS }, () => new Path2D())
+      const pool = buckets()
+      const male: Path2D[][] = []
+      const female: Path2D[][] = []
+      for (let l = 0; l < LAYERS; l++) {
+        male.push(buckets())
+        female.push(buckets())
       }
       let anyVisible = false
       for (let i = 0; i < DOTS.length; i++) {
@@ -157,12 +176,12 @@ export function MapView({ layout, maleShare }: Props) {
           alpha <= POOL_ALPHA + 0.02
             ? pool[bucket]
             : SEX_RANK[i] < maleShare
-              ? male[bucket]
-              : female[bucket]
+              ? male[i % LAYERS][bucket]
+              : female[i % LAYERS][bucket]
         // Grows with the dot's own brightness, so it swells as it lights and shrinks as it
         // fades rather than popping between two sizes mid-transition.
         const lift = Math.max(0, (alpha - POOL_ALPHA) / (1 - POOL_ALPHA))
-        const radius = base * (1 + (LIT_RADIUS_SCALE - 1) * lift)
+        const radius = base * (1 + (litScale.current - 1) * lift)
         path.moveTo(x * scale + radius, y * scale)
         path.arc(x * scale, y * scale, radius, 0, Math.PI * 2)
       }
@@ -172,9 +191,10 @@ export function MapView({ layout, maleShare }: Props) {
           styles.getPropertyValue(name).trim() || fallback
         const sets: [Path2D[], string][] = [
           [pool, colour('--map-pool', '#3b475c')],
-          [male, colour('--brother', '#7cc6a9')],
-          [female, colour('--sister', '#e5a3c0')],
         ]
+        const brother = colour('--brother', '#7cc6a9')
+        const sister = colour('--sister', '#e5a3c0')
+        for (let l = 0; l < LAYERS; l++) sets.push([male[l], brother], [female[l], sister])
         for (const [paths, fill] of sets) {
           context.fillStyle = fill
           for (let b = 0; b < BUCKETS; b++) {
@@ -191,7 +211,9 @@ export function MapView({ layout, maleShare }: Props) {
     const start = performance.now()
     const step = (now: number) => {
       const elapsed = now - start
-      let moving = false
+      const grown = reduced ? 1 : Math.min(1, Math.max(0, elapsed / FADE_MS))
+      litScale.current = fromScale + (toScale - fromScale) * easeOut(grown)
+      let moving = grown < 1
       for (let i = 0; i < DOTS.length; i++) {
         // Three bands: lit, in the pool but not matching, and outside the pool entirely.
         const target = i < lit ? 1 : i < total ? POOL_ALPHA : 0

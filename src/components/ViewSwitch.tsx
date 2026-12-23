@@ -1,12 +1,12 @@
 import type { CSSProperties } from 'react'
 
-export type ViewMode = 'people' | 'map' | 'bars'
+export type ViewMode = 'map' | 'people' | 'bars'
 
-const MODES: ViewMode[] = ['people', 'map', 'bars']
-const LABELS: Record<ViewMode, string> = { people: 'People', map: 'Map', bars: 'Bars' }
+const MODES: ViewMode[] = ['map', 'people', 'bars']
+const LABELS: Record<ViewMode, string> = { map: 'Map', people: 'People', bars: 'Bars' }
 
 /**
- * How many, where, or what it cost. The first two are the same result drawn differently; the
+ * Where, how many, or what it cost. The first two are the same result drawn differently; the
  * third answers a question neither of them can, which is which filter did the damage.
  */
 export function ViewSwitch({ value, onChange }: { value: ViewMode; onChange: (value: ViewMode) => void }) {
