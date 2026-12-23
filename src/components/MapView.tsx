@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { DOTS, MAP_HEIGHT, MAP_WIDTH, STATE_PATHS } from '../data/usMap'
-import type { MapLayout } from '../lib/mapLayout'
+import type { Scale } from '../lib/crowdScale'
 
 /**
  * The same result as the people circle, put where the people actually are.
@@ -30,9 +30,17 @@ import type { MapLayout } from '../lib/mapLayout'
  * smudge, and expressing the floor in the backing store's own pixels just halves it again on
  * any retina screen.
  */
-const RADIUS = 2.3
-const MIN_RADIUS_CSS_PX = 1.15
-const DOT_ALPHA = 0.85
+const RADIUS = 1.9
+const MIN_RADIUS_CSS_PX = 1.0
+/**
+ * Lit dots are drawn larger than the pool behind them. At the shared scale a narrow search is
+ * three dots on a map of 4,500, and at the same size as the crowd they would read as a
+ * rendering fault rather than as the answer.
+ */
+const LIT_RADIUS_SCALE = 1.75
+const DOT_ALPHA = 0.9
+/** How faint an unmatched member of the pool sits behind the lit ones. */
+const POOL_ALPHA = 0.16
 const FADE_MS = 420
 /** Dots are shuffled, so spreading the start times by index scatters the fade. */
 const STAGGER_MS = 260
@@ -42,8 +50,8 @@ const BUCKETS = 16
 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3)
 
-export function MapView({ layout }: { layout: MapLayout }) {
-  const { dots, unit } = layout
+export function MapView({ layout }: { layout: Scale }) {
+  const { total, lit, unit } = layout
   const canvasRef = useRef<HTMLCanvasElement>(null)
   /** Current opacity of every dot, carried across renders so a fade can be interrupted. */
   const alphas = useRef<Float32Array>()
@@ -94,7 +102,7 @@ export function MapView({ layout }: { layout: MapLayout }) {
 
       // One fill per alpha bucket rather than one per dot, which is what keeps a frame cheap
       // no matter how many dots are mid-fade.
-      const radius = Math.max(MIN_RADIUS_CSS_PX * ratio, RADIUS * scale)
+      const base = Math.max(MIN_RADIUS_CSS_PX * ratio, RADIUS * scale)
       const paths: Path2D[] = []
       for (let b = 0; b < BUCKETS; b++) paths.push(new Path2D())
       let anyVisible = false
@@ -105,6 +113,10 @@ export function MapView({ layout }: { layout: MapLayout }) {
         const bucket = Math.min(BUCKETS - 1, Math.floor(alpha * BUCKETS))
         const [x, y] = DOTS[i]
         const path = paths[bucket]
+        // Grows with the dot's own brightness, so it swells as it lights and shrinks as it
+        // fades rather than popping between two sizes mid-transition.
+        const lift = Math.max(0, (alpha - POOL_ALPHA) / (1 - POOL_ALPHA))
+        const radius = base * (1 + (LIT_RADIUS_SCALE - 1) * lift)
         path.moveTo(x * scale + radius, y * scale)
         path.arc(x * scale, y * scale, radius, 0, Math.PI * 2)
       }
@@ -125,7 +137,8 @@ export function MapView({ layout }: { layout: MapLayout }) {
       const elapsed = now - start
       let moving = false
       for (let i = 0; i < DOTS.length; i++) {
-        const target = i < dots ? 1 : 0
+        // Three bands: lit, in the pool but not matching, and outside the pool entirely.
+        const target = i < lit ? 1 : i < total ? POOL_ALPHA : 0
         if (reduced) {
           current[i] = target
           continue
@@ -149,14 +162,14 @@ export function MapView({ layout }: { layout: MapLayout }) {
       cancelAnimationFrame(frame.current)
       observer.disconnect()
     }
-  }, [dots, outlines])
+  }, [lit, total, outlines])
 
   return (
     <canvas
       ref={canvasRef}
       className="us-map"
       role="img"
-      aria-label={`Map of the United States, ${dots} dots, each representing ${unit} ${unit === 1 ? 'person' : 'people'}`}
+      aria-label={`Map of the United States: ${total} dots for the whole pool, each ${unit} ${unit === 1 ? 'person' : 'people'}, with ${lit} lit for the people who match`}
     />
   )
 }

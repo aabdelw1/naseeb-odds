@@ -1,16 +1,21 @@
 :root {
-  --bg: #1d2735;
-  --panel: #263243;
-  --panel-border: #33425a;
-  --text: #e8edf4;
-  --muted: #93a1b5;
-  --accent: #5ec8a8;
-  --gold: #f2c26b;
-  --brother: #5ec8a8;
-  --sister: #e89bbd;
+  --bg: #1f2735;
+  --panel: #293243;
+  --panel-border: #3d495e;
+  --text: #eef1f6;
+  --muted: #a3aec0;
+  --soft: #c3ccda;
+  --accent: #7cc6a9;
+  --gold: #e9c176;
+  --brother: #7cc6a9;
+  --sister: #e5a3c0;
+  /* The crowd behind the people who match: present, countable, clearly not the answer. */
+  --dim: #3b475c;
+  --chip-line: #4d5b73;
+  --seg-on: #45526a;
 
   color-scheme: dark;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
 }
@@ -22,36 +27,59 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: radial-gradient(ellipse at top, #243248 0%, var(--bg) 60%);
+  background: var(--bg);
 }
 
 .app {
-  max-width: 1100px;
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 24px 24px 24px;
+  padding: 28px clamp(16px, 3.5vw, 48px) 32px;
 }
 
 /* Header */
 
+/*
+ * One line across the top: the name and what the site is on the left, the share button on the
+ * right. It used to be a centred stack with the share button buried beside the legend, which
+ * put the one thing people do with a result three screens below the result.
+ */
 .header {
-  text-align: center;
-  margin-bottom: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 18px;
+  margin-bottom: 24px;
+}
+
+.header h1 {
+  order: 1;
+}
+
+.header p {
+  order: 2;
+}
+
+.header .share-button {
+  order: 3;
+  margin-left: auto;
+  align-self: center;
 }
 
 .header h1 {
   margin: 0;
-  font-size: clamp(2.2rem, 6vw, 3rem);
-  font-weight: 300;
-  letter-spacing: 0.01em;
+  font-size: clamp(1.5rem, 3.2vw, 1.9rem);
+  font-weight: 400;
+  letter-spacing: -0.02em;
 }
 
 .header h1 span {
   color: var(--gold);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .header p {
-  margin: 8px 0 0;
+  margin: 0;
+  font-size: 0.95rem;
   color: var(--muted);
 }
 
@@ -59,14 +87,36 @@ body {
 
 .layout {
   display: grid;
-  grid-template-columns: 320px 1fr;
-  gap: 32px;
+  grid-template-columns: 348px 1fr;
+  gap: 24px;
   align-items: start;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .layout {
     grid-template-columns: 1fr;
+  }
+
+  /*
+   * On a phone the answer comes first and the filters sit under it, so the number is above the
+   * fold instead of below a screenful of controls.
+   */
+  .results {
+    order: -1;
+  }
+
+  /* Name and share button on the top line, tagline under them. */
+  .header p {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .header .share-button {
+    order: 2;
+  }
+
+  .result-head {
+    align-items: center;
   }
 }
 
@@ -433,20 +483,35 @@ body {
 .results {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* The number and the view switch share a line, so the switch is beside what it switches. */
+.result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.result-numbers {
+  min-width: 0;
 }
 
 .count {
-  font-size: clamp(2.6rem, 8vw, 4.2rem);
+  font-size: clamp(3.2rem, 7vw, 5.75rem);
   font-weight: 700;
   color: var(--gold);
   font-variant-numeric: tabular-nums;
   line-height: 1;
+  letter-spacing: -0.035em;
 }
 
 .count-caption {
-  margin-top: 8px;
+  margin-top: 10px;
+  font-size: 1.05rem;
   color: var(--muted);
 }
 
@@ -697,21 +762,29 @@ body {
   color: var(--text);
 }
 
-.people-circle {
+/*
+ * The crowd. Figures never move: a filter only changes who is lit, which is both the point of
+ * the picture and the reason it stays smooth with five hundred of them on screen. The old
+ * circle re-laid every icon on every keystroke.
+ */
+.crowd {
   width: 100%;
-  max-width: 560px;
-  aspect-ratio: 1;
-  margin: 8px 0;
-}
-
-.halo {
-  fill: rgba(94, 200, 168, 0.06);
-  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  display: block;
+  margin: 4px auto 0;
 }
 
 .person {
-  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
-  animation: person-in 500ms ease-out;
+  color: var(--dim);
+  transition: color 420ms ease;
+}
+
+/*
+ * When almost nothing is lit, the answer is one figure among hundreds and the eye needs help
+ * finding it. The glow is gated on that case, both because it would be noise at full
+ * population and because a filter on four hundred elements is not free.
+ */
+.crowd--sparse .person.is-on {
+  filter: drop-shadow(0 0 7px currentColor);
 }
 
 .person--male {
@@ -722,15 +795,25 @@ body {
   color: var(--sister);
 }
 
-@keyframes person-in {
-  from {
-    opacity: 0;
-  }
+/*
+ * The pool size, at the foot of the filters. It is not a filter, so it sits under a rule and
+ * its own heading rather than in among them.
+ */
+.panel-foot {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--panel-border);
+}
+
+.panel-foot h2 {
+  margin: 0 0 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--soft);
 }
 
 .estimate {
-  width: min(100%, 360px);
-  margin-top: 14px;
+  width: 100%;
 }
 
 .segmented--compact button {
@@ -739,8 +822,11 @@ body {
 }
 
 .estimate-description {
-  margin: 6px 0 0;
-  font-size: 0.78rem;
+  /* Reserved, so swapping estimate doesn't shunt the panel up and down under the cursor. */
+  margin: 8px 0 0;
+  min-height: 2.6em;
+  font-size: 0.8rem;
+  line-height: 1.5;
   color: var(--muted);
 }
 
@@ -839,21 +925,31 @@ body {
   margin: 4px 0;
 }
 
+/* Under the picture: a key reads as a key there, where above it read as a control. */
 .legend {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  border-radius: 999px;
-  background: var(--panel);
-  border: 1px solid var(--panel-border);
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 24px;
+  font-size: 0.85rem;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .legend-icon {
-  width: 22px;
-  height: 22px;
-  color: var(--gold);
+  width: 16px;
+  height: 16px;
+  color: var(--brother);
+}
+
+.legend-icon--sister {
+  color: var(--sister);
 }
 
 .empty {
@@ -863,13 +959,20 @@ body {
 
 .footer {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 10px 32px;
   margin-top: 40px;
-  text-align: center;
+  padding-top: 16px;
+  border-top: 1px solid var(--panel-border);
   font-size: 0.8rem;
   color: var(--muted);
+}
+
+.footer > span {
+  max-width: 560px;
+  line-height: 1.5;
 }
 
 .learn-more {
@@ -891,7 +994,6 @@ body {
 .footer-links {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 8px;
 }
 
@@ -943,19 +1045,21 @@ body.showing-about #root {
   color: var(--gold);
 }
 
-@media (min-width: 761px) {
-  /* Keep the count and circle in view while scrolling the filters. */
+/* Matches the layout breakpoint: below it the two columns are stacked and nothing sticks. */
+@media (min-width: 861px) {
+  /* Keep the count and the crowd in view while scrolling the filters. */
   .results {
     position: sticky;
     top: 16px;
   }
 
   /*
-   * Size the circle so the whole results column fits on screen (the count, estimate
-   * switch, legend and footer take ~380px).
+   * Hold the crowd inside the viewport so the count above it and the legend below it are on
+   * screen together. The field is about 1.6 times as wide as it is tall, so the height budget
+   * is what binds; the rest of the column takes roughly 300px.
    */
-  .people-circle {
-    max-width: max(260px, min(560px, calc(100vh - 380px)));
+  .crowd {
+    max-height: max(220px, calc(100vh - 300px));
   }
 }
 
@@ -1072,16 +1176,15 @@ body.showing-about #root {
  * positions come from the 2020 US Religion Census by state, pulled towards each state's metro
  * areas, and are generated at build time by scripts/build-map.mjs.
  */
+/* Sits on the count's line, right-aligned, so it never pushes the picture down. */
 .view-switch {
-  /* Its own row, clear of the legend and the share button above it. */
-  margin: 30px auto 18px;
-  max-width: 220px;
+  flex: none;
+  width: 184px;
 }
 
 .us-map {
   display: block;
   width: 100%;
-  max-width: 760px;
   margin: 0 auto;
   aspect-ratio: 975 / 610;
   /*
@@ -1096,22 +1199,24 @@ body.showing-about #root {
   height: 9px;
   border-radius: 50%;
   background: var(--accent);
-  opacity: 0.85;
+  flex: none;
 }
 
-.map-note {
-  margin: 10px auto 0;
-  max-width: 420px;
-  text-align: center;
-  font-size: 0.74rem;
-  line-height: 1.5;
-  color: var(--muted);
+.legend-dot--brother {
+  background: var(--brother);
+}
+
+.legend-dot--sister {
+  background: var(--sister);
+}
+
+.legend-dot--dim {
+  background: #56647d;
 }
 
 /* Holds the map's height while its chunk downloads, so the page does not jump. */
 .map-loading {
   width: 100%;
-  max-width: 760px;
   margin: 0 auto;
   aspect-ratio: 975 / 610;
 }

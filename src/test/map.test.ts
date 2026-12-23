@@ -80,31 +80,50 @@ describe('the generated map', () => {
   })
 })
 
-describe('the map legend', () => {
-  it('shows one dot per person while a search is small enough to', () => {
-    expect(layoutMap(44)).toEqual({ dots: 44, unit: 1 })
-    expect(layoutMap(5000)).toEqual({ dots: 5000, unit: 1 })
+describe('the map scale', () => {
+  const total = totalPopulation()
+
+  it('reads the unit from the pool, not from the result', () => {
+    // The whole point of the change: narrowing a search must not rescale the picture, or the
+    // lit share means nothing. Every one of these sits on the same unit.
+    const units = [44, 5_000, 200_000, total].map((count) => layoutMap(count, total).unit)
+    expect(new Set(units).size).toBe(1)
+  })
+
+  it('lights a share of the pool that matches the share of the people', () => {
+    // The bug this replaced: layoutMap(2584) used to light 2,584 of 5,500 dots, so a search
+    // matching 0.06% of Muslims in America lit nearly half the country.
+    const { lit, total: drawn } = layoutMap(2_584, total)
+    expect(lit / drawn).toBeLessThan(0.01)
+    expect(lit).toBeGreaterThan(0)
   })
 
   it('never asks for more dots than exist', () => {
     for (const count of [0, 1, 999, 5_500, 5_501, 100_000, 5_500_000]) {
-      const { dots } = layoutMap(count)
-      expect(dots, String(count)).toBeLessThanOrEqual(MAP_DOTS)
-      expect(dots, String(count)).toBeGreaterThanOrEqual(0)
+      const { lit, total: drawn } = layoutMap(count, total)
+      expect(drawn, String(count)).toBeLessThanOrEqual(MAP_DOTS)
+      expect(lit, String(count)).toBeLessThanOrEqual(drawn)
+      expect(lit, String(count)).toBeGreaterThanOrEqual(0)
     }
   })
 
   it('keeps one dot showing for anyone at all, and none for nobody', () => {
-    expect(layoutMap(0).dots).toBe(0)
-    expect(layoutMap(1).dots).toBe(1)
+    // A result of 400 people at 1,000 a dot rounds to nothing, and "nobody" is a different
+    // answer from "not many".
+    expect(layoutMap(0, total).lit).toBe(0)
+    expect(layoutMap(1, total).lit).toBe(1)
+    expect(layoutMap(400, total).lit).toBe(1)
   })
 
   it('holds the same unit across all three estimates, so the legend does not jump', () => {
-    const units = ESTIMATE_LEVELS.map((estimate) => layoutMap(totalPopulation(estimate)).unit)
+    const units = ESTIMATE_LEVELS.map((estimate) => {
+      const pool = totalPopulation(estimate)
+      return layoutMap(pool, pool).unit
+    })
     expect(new Set(units).size).toBe(1)
     // And the fullest view still fills the cloud rather than a corner of it.
-    const fullest = layoutMap(totalPopulation('generous')).dots
-    expect(fullest).toBeGreaterThan(MAP_DOTS * 0.9)
+    const pool = totalPopulation('generous')
+    expect(layoutMap(pool, pool).total).toBeGreaterThan(MAP_DOTS * 0.9)
   })
 
   it('never lights more dots as a search narrows', () => {
@@ -114,10 +133,10 @@ describe('the map legend', () => {
       countMatching({ ...DEFAULT_FILTERS, sex: 'male', minIncome: 100_000 }),
       countMatching({ ...DEFAULT_FILTERS, sex: 'male', minIncome: 100_000, praysFiveDaily: true }),
     ]
-    const dots = counts.map((c) => layoutMap(c).dots)
+    const lit = counts.map((c) => layoutMap(c, total).lit)
     for (let i = 1; i < counts.length; i++) {
       expect(counts[i]).toBeLessThanOrEqual(counts[i - 1])
-      expect(dots[i]).toBeLessThanOrEqual(dots[i - 1])
+      expect(lit[i]).toBeLessThanOrEqual(lit[i - 1])
     }
   })
 })
