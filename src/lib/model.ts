@@ -47,7 +47,8 @@ import {
   type Sect,
 } from '../data/religion'
 import { BUSINESS_INCOME, INCORPORATED_RATE, UNINCORPORATED_RATE, ownerRate } from '../data/selfEmployment'
-import { rakeRates, rakeWeights, type Margin } from './rake'
+import { MODEL_FIT } from '../data/modelFit'
+import { rakeRates, rakeWeights, scaleWeights, shiftLogits, type GroupValues, type Margin } from './rake'
 import { logit, normalCdf, sigmoid } from './stats'
 
 // A synthetic population: every combination of age band, sex, ethnicity, generation,
@@ -120,10 +121,34 @@ const BACHELORS_RANK = EDUCATION_LEVELS.indexOf('bachelors')
 /** Earnings level the income-by-race figures are matched at. */
 const HIGH_INCOME = 100_000
 
-export const CELLS: Cell[] = buildModel()
+/**
+ * What calibration worked out: how far each group had to move for every published figure to come
+ * out right. A few hundred numbers that pin down all 40,000 cells.
+ */
+export interface ModelFit {
+  weights: GroupValues
+  prayer: GroupValues
+  mosque: GroupValues
+  hijab: GroupValues
+  /** Earnings multiplier per ethnicity. */
+  earnings: Record<Ethnicity, number>
+}
+
+/*
+ * Built from the saved fit. Working it out takes hundreds of passes over every cell, which froze
+ * the page for two seconds on each visit to reach the same answer every time. After changing
+ * anything in src/data or in this file, run `npm run fit` to save a new one; a test fails until
+ * you do.
+ */
+export const CELLS: Cell[] = buildModel(MODEL_FIT).cells
 
 /** Bay Area cells, in the same order as CELLS, summing to the realistic Bay Area population. */
-export const BAY_AREA_CELLS: Cell[] = buildBayArea(CELLS)
+export function bayAreaCells(): Cell[] {
+  // Worked out in full on first use. Nothing on the site asks while SHOW_REGION_FILTER is off, so
+  // it has no saved fit; give it one if that filter comes back.
+  return (bayArea ??= buildBayArea(CELLS))
+}
+let bayArea: Cell[] | undefined
 
 /**
  * Share above `at` for one earnings curve: a log-normal through the body, a Pareto tail above
@@ -176,13 +201,14 @@ export function incomeShare(
   return cell.earners * (employees + owners)
 }
 
-function buildModel(): Cell[] {
+/** Builds the model from a saved fit, or works the fit out from the published figures without one. */
+export function buildModel(saved?: ModelFit): { cells: Cell[]; fit: ModelFit } {
   const cells = seedCells()
   const adults = cells.filter((c) => c.adult)
-  calibrateWeights(adults)
-  const prayer = calibratePractice(adults, PRAYS_FIVE_DAILY)
-  const mosque = calibratePractice(adults, MOSQUE_WEEKLY)
-  const hijab = calibrateHijab(adults, prayer, mosque)
+  const weights = calibrateWeights(adults, saved?.weights)
+  const { rates: prayer, fit: prayerFit } = calibratePractice(adults, PRAYS_FIVE_DAILY, saved?.prayer)
+  const { rates: mosque, fit: mosqueFit } = calibratePractice(adults, MOSQUE_WEEKLY, saved?.mosque)
+  const { rates: hijab, fit: hijabFit } = calibrateHijab(adults, prayer, mosque, saved?.hijab)
   adults.forEach((cell, i) => {
     cell.praysFiveDaily = prayer[i]
     cell.mosqueWeekly = mosque[i]
@@ -193,13 +219,14 @@ function buildModel(): Cell[] {
   assignEarnings(cells, adults)
   // US-born Muslims earn like US-born Americans of the same background (Pew 2013); the
   // immigrant multipliers carry the rest of ISPU's income gaps by race.
-  fitEthnicityEarnings(
+  const earnings = fitEthnicityEarnings(
     adults,
     Object.fromEntries(ETHNICITIES.map((e) => [e, ETHNIC_GROUPS[e].householdIncome100kPlus])) as Record<Ethnicity, number>,
     1,
     (c) => (c.birthplace === 'usBorn' ? ETHNIC_GROUPS[c.ethnicity].usBornEarnings : null),
+    saved?.earnings,
   )
-  return cells
+  return { cells, fit: { weights, prayer: prayerFit, mosque: mosqueFit, hijab: hijabFit, earnings } }
 }
 
 function seedCells(): Cell[] {
@@ -317,7 +344,7 @@ function bandTotals(cells: Cell[]): Record<string, number> {
  * Rakes adult cell sizes to age, sex, ethnicity, generation, sect, marriage and education
  * targets. Every joint target is built from the same totals so the margins agree.
  */
-function calibrateWeights(adults: Cell[]): void {
+function calibrateWeights(adults: Cell[], saved?: GroupValues): GroupValues {
   const weights = Float64Array.from(adults, (c) => c.weight)
   const ethnicityShares = Object.fromEntries(ETHNICITIES.map((e) => [e, ETHNIC_GROUPS[e].share])) as Record<
     Ethnicity,
@@ -422,8 +449,11 @@ function calibrateWeights(adults: Cell[]): void {
       targets: sexAgeDegree,
     },
   ]
-  rakeWeights(adults, weights, margins, 1000, 1e-8)
+  const fit: GroupValues = saved ?? []
+  if (saved) scaleWeights(adults, weights, margins, saved)
+  else rakeWeights(adults, weights, margins, 1000, 1e-8, fit)
   adults.forEach((cell, i) => (cell.weight = weights[i]))
+  return fit
 }
 
 /** Shifts every group's rate by the same log-odds so the share-weighted average hits `average`. */
@@ -446,8 +476,14 @@ function shiftToAverage<K extends string>(
   return shifted((lo + hi) / 2)
 }
 
+interface Practice {
+  /** Probability per adult cell. */
+  rates: number[]
+  fit: GroupValues
+}
+
 /** Fits each adult cell's probability of a practice so every published group rate is reproduced. */
-function calibratePractice(adults: Cell[], rates: PracticeRates): number[] {
+function calibratePractice(adults: Cell[], rates: PracticeRates, saved?: GroupValues): Practice {
   const weights = Float64Array.from(adults, (c) => c.weight)
   const logits = new Float64Array(adults.length).fill(logit(rates.overall))
 
@@ -477,8 +513,10 @@ function calibratePractice(adults: Cell[], rates: PracticeRates): number[] {
       }),
     ),
   ]
-  rakeRates(adults, weights, logits, margins)
-  return Array.from(logits, sigmoid)
+  const fit: GroupValues = saved ?? []
+  if (saved) shiftLogits(adults, logits, margins, saved)
+  else rakeRates(adults, weights, logits, margins, undefined, undefined, fit)
+  return { rates: Array.from(logits, sigmoid), fit }
 }
 
 /**
@@ -487,7 +525,7 @@ function calibratePractice(adults: Cell[], rates: PracticeRates): number[] {
  * age — and raking then pulls the published rates back into line. The tilts decide who covers;
  * the published rates decide how many.
  */
-function calibrateHijab(adults: Cell[], prayer: number[], mosque: number[]): number[] {
+function calibrateHijab(adults: Cell[], prayer: number[], mosque: number[], saved?: GroupValues): Practice {
   const isWoman = (cell: Cell) => cell.sex === 'female'
   const weights = Float64Array.from(adults, (c) => c.weight)
   const womenWeight = adults.reduce((sum, c) => (isWoman(c) ? sum + c.weight : sum), 0)
@@ -532,8 +570,10 @@ function calibrateHijab(adults: Cell[], prayer: number[], mosque: number[]): num
     { group: (c) => (isWoman(c) ? 'women' : null), targets: { women: HIJAB.overall } },
     { group: (c) => (isWoman(c) ? degreeGroup(c) : null), targets: byDegree },
   ]
-  rakeRates(adults, weights, logits, margins)
-  return adults.map((c, i) => (isWoman(c) ? sigmoid(logits[i]) : 0))
+  const fit: GroupValues = saved ?? []
+  if (saved) shiftLogits(adults, logits, margins, saved)
+  else rakeRates(adults, weights, logits, margins, undefined, undefined, fit)
+  return { rates: adults.map((c, i) => (isWoman(c) ? sigmoid(logits[i]) : 0)), fit }
 }
 
 /**
@@ -552,15 +592,12 @@ function splitHijabByConvert(cell: Cell): void {
   // and a convert never inherited it, so hers is cancelled out. Without this, converts would
   // look least likely to cover purely because most of them are third generation.
   const shift = HIJAB_TILTS.convert - HIJAB_TILTS.byNativity[cell.nativity]
-  const mean = (base: number) => converts * sigmoid(base + shift) + (1 - converts) * sigmoid(base)
-  let lo = -20
-  let hi = 20
-  for (let i = 0; i < 60; i++) {
-    const mid = (lo + hi) / 2
-    if (mean(mid) < cell.wearsHijab) lo = mid
-    else hi = mid
-  }
-  const base = (lo + hi) / 2
+  // The base rate whose two versions average to the cell's: with odds u for the born Muslims and
+  // k * u for the converts, that average is a quadratic in u with one positive root.
+  const k = Math.exp(shift)
+  const a = k * (1 - cell.wearsHijab)
+  const b = converts * k + (1 - converts) - cell.wearsHijab * (1 + k)
+  const base = Math.log((-b + Math.sqrt(b * b + 4 * a * cell.wearsHijab)) / (2 * a))
   cell.wearsHijabBornMuslim = sigmoid(base)
   cell.wearsHijabConvert = sigmoid(base + shift)
 }
@@ -624,7 +661,12 @@ function fitEthnicityEarnings(
   householdHighIncome: Record<Ethnicity, number>,
   level: number,
   fixed: (cell: Cell) => number | null = () => null,
-): void {
+  saved?: Record<Ethnicity, number>,
+): Record<Ethnicity, number> {
+  if (saved) {
+    for (const c of adults) c.medianIncome = c.baseMedianIncome * (fixed(c) ?? saved[c.ethnicity])
+    return saved
+  }
   const totalWeight = adults.reduce((sum, c) => sum + c.weight, 0)
   const groupWeight: Record<string, number> = {}
   for (const c of adults) groupWeight[c.ethnicity] = (groupWeight[c.ethnicity] ?? 0) + c.weight
@@ -656,6 +698,7 @@ function fitEthnicityEarnings(
     for (const e of ETHNICITIES) multiplier[e] *= rescale
   }
   for (const c of adults) c.medianIncome = c.baseMedianIncome * factorFor(c)
+  return multiplier
 }
 
 /**

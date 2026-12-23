@@ -20,7 +20,7 @@ import {
 } from '../data/relocation'
 import { PRACTICE_CORRELATION } from '../data/religion'
 import { ALL_MARITAL_STATUSES, type Filters, type Region } from './filterOptions'
-import { BAY_AREA_CELLS, CELLS, incomeShare, type Cell } from './model'
+import { bayAreaCells, CELLS, incomeShare, type Cell } from './model'
 import { logit, normalCdf, sigmoid } from './stats'
 
 export * from './filterOptions'
@@ -54,7 +54,7 @@ export function impliesAdults(filters: Filters): boolean {
 export function countMatching(filters: Filters, estimate: EstimateLevel = 'realistic'): number {
   const { population, bayAreaPopulation, practiceShift, earningsFactor } = ESTIMATES[estimate]
   const bayArea = filters.region === 'bayArea'
-  const cells = bayArea ? BAY_AREA_CELLS : CELLS
+  const cells = bayArea ? bayAreaCells() : CELLS
   // Both cell sets are built at the realistic level; other levels scale their totals.
   const scale = bayArea
     ? bayAreaPopulation / ESTIMATES.realistic.bayAreaPopulation
