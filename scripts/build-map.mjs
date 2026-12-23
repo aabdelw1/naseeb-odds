@@ -9,8 +9,9 @@
 //
 // Outlines come from us-atlas (US Census cartographic boundaries, public domain), fetched at
 // generate time and never committed. Everything is projected with Albers USA, simplified with
-// Douglas-Peucker, and rounded to whole units of a 975x610 viewBox, which is about 3km on the
-// ground and far finer than a 4px dot can show.
+// Douglas-Peucker, and rounded to whole units of a 975x610 viewBox, about 5km on the ground.
+// Dots are kept to a sixth of a unit: at 12,500 of them, whole units would stack hundreds of
+// dots on the same few spots in New York and hide most of what they are there to show.
 //
 // The dots are the interesting part. Each one is placed by rejection sampling inside a real
 // state polygon, with the state's metro areas pulling dots towards themselves in proportion to
@@ -25,7 +26,16 @@ const TOPO_URL = 'https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json'
 const OUT = new URL('../src/data/usMap.ts', import.meta.url)
 const WIDTH = 975
 const HEIGHT = 610
-const DOT_COUNT = 5500
+const DOT_COUNT = 12500
+/** Steps per viewBox unit that a dot's position is rounded to. */
+const DOT_PRECISION = 6
+/** Printable ASCII from "(", minus the backslash, so a digit never needs escaping in quotes. */
+const DIGITS = Array.from({ length: 87 }, (_, i) => String.fromCharCode(40 + i)).filter((c) => c !== '\\').join('')
+if (WIDTH * DOT_PRECISION >= DIGITS.length ** 2) throw new Error('a coordinate no longer fits in two digits')
+const encode = (value) => {
+  const n = Math.round(value * DOT_PRECISION)
+  return DIGITS[Math.floor(n / DIGITS.length)] + DIGITS[n % DIGITS.length]
+}
 const SIMPLIFY_TOLERANCE = 0.9
 
 // ---------------------------------------------------------------- shares
@@ -430,7 +440,7 @@ for (let i = 0; i < DOT_COUNT; i++) {
     }
   }
   const point = sample(bucket)
-  if (point) dots.push([Math.round(point[0]), Math.round(point[1])])
+  if (point) dots.push(point)
 }
 
 // Shuffle, so that taking the first N is a fair geographic sample.
@@ -457,14 +467,21 @@ export const STATE_PATHS: [string, string][] = [
 ${paths.map(([name, d]) => '  [' + JSON.stringify(name) + ', ' + JSON.stringify(d) + '],').join('\n')}
 ]
 
-/** Packed "x,y x,y ..." to keep the bundle small; unpacked once at module load. */
+/**
+ * Four characters a dot, two each for x and y in ${DOT_PRECISION}ths of a unit, to keep the bundle
+ * small; unpacked once at module load.
+ */
+const DIGITS = '${DIGITS}'
 const PACKED =
-  '${dots.map(([x, y]) => x + ',' + y).join(' ')}'
+  '${dots.map(([x, y]) => encode(x) + encode(y)).join('')}'
 
-export const DOTS: [number, number][] = PACKED.split(' ').map((pair) => {
-  const [x, y] = pair.split(',')
-  return [Number(x), Number(y)]
-})
+const decode = (at: number) =>
+  (DIGITS.indexOf(PACKED[at]) * DIGITS.length + DIGITS.indexOf(PACKED[at + 1])) / ${DOT_PRECISION}
+
+export const DOTS: [number, number][] = Array.from({ length: PACKED.length / 4 }, (_, i) => [
+  decode(i * 4),
+  decode(i * 4 + 2),
+])
 `
 
 writeFileSync(OUT, file)

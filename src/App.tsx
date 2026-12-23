@@ -28,7 +28,8 @@ import { isGlassIn, isLit, isMounted, isWide, useZoomPhase } from './lib/zoomPha
 import { funnelFor } from './lib/funnel'
 import { useTweenedNumber } from './lib/useTweenedNumber'
 
-// ~70KB of generated geography. Nobody pays for it until they press Map.
+// ~80KB of generated geography. The page opens on it, but it stays its own chunk so the count
+// and the filters are usable before it arrives.
 const MapView = lazy(() => import('./components/MapView').then((m) => ({ default: m.MapView })))
 const ZoomGlass = lazy(() => import('./components/ZoomGlass').then((m) => ({ default: m.ZoomGlass })))
 const FunnelView = lazy(() => import('./components/FunnelView').then((m) => ({ default: m.FunnelView })))
@@ -63,9 +64,9 @@ export default function App() {
     const men = countMatching({ ...DEFAULT_FILTERS, region: filters.region, sex: 'male' }, estimate)
     return pool === 0 ? 0.5 : men / pool
   }, [filters.sex, filters.region, estimate, pool])
-  // Which picture of the result is showing. The circle answers "how many"; the map answers
-  // "where", which is the question people ask next and could not ask before.
-  const [view, setView] = useState<ViewMode>('people')
+  // Which picture of the result is showing. The map answers "where" and is what the page opens
+  // on; the crowd answers "how many".
+  const [view, setView] = useState<ViewMode>('map')
   // The dot cloud is the whole country, so a Bay Area search has nowhere honest to put itself:
   // it would scatter nine counties' worth of people from Seattle to Miami. That option is
   // hidden today (SHOW_REGION_FILTER in FilterPanel), and this keeps the map right if it

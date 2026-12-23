@@ -13,7 +13,7 @@ import { flowRows, glassGrid } from './shareCardLayout'
  * there is no server to draw it.
  *
  * It is the size of a phone story, and everything that matters stays out of the top and bottom
- * strips where story apps put their own buttons. The crowd is the one on the page: same
+ * strips where story apps put their own buttons. The crowd is the page's People view: same
  * figures, same ones lit, same scale. See crowdScale.ts for why the picture may not flatter.
  */
 
