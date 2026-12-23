@@ -66,7 +66,7 @@ export default function App() {
     [filters.region, filters.sex, estimate],
   )
   const layout = useMemo(() => layoutCrowd(count, pool), [count, pool])
-  const mapLayout = useMemo(() => layoutMap(count, MAX_MAP_DOTS), [count])
+  const mapLayout = useMemo(() => layoutMap(count, MAX_MAP_DOTS, total), [count, total])
   // Everyone in the field is the sex being searched for; with "Anyone" it is the model's own
   // mix rather than a guess.
   const maleShare = useMemo(() => {

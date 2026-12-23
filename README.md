@@ -117,8 +117,9 @@ The result is drawn three ways, behind a **Map / People / Bars** switch. The pag
   the crowd at one dot per person.
 - **The map is full until everyone fits, then one dot per person**, in
   [`src/lib/mapLayout.ts`](src/lib/mapLayout.ts). It holds 25,000 dots on a desktop and 12,500 on
-  a phone. Above that it stays full and the people per dot in the legend falls; from there down
-  it empties exactly as the search does. It draws the matches alone and leaves "out of how many"
+  a phone. Above that the dots stay full, the people per dot in the legend falls, and fine dust
+  behind them ([`src/components/MapDust.tsx`](src/components/MapDust.tsx)) thins to suggest the
+  people who do not get a dot; from there down the dots empty exactly as the search does. It draws the matches alone and leaves "out of how many"
   to the crowd.
 - **The map does not reshape with the filters.** Narrowing to Arab, or to $250k, thins every
   city by the same proportion, because the model has no geography in it beyond a US / Bay Area

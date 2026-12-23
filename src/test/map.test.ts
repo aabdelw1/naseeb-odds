@@ -85,6 +85,7 @@ describe.each([
 })
 
 describe.each([PHONE_DOTS, DESKTOP_MAX])('the map scale with %i dots', (max) => {
+  const EVERYONE = totalPopulation('generous')
   // Every size of search there can be, closely enough spaced to land either side of the switch.
   const COUNTS = [0, max - 1, max, max + 1]
   for (let n = 1; n <= totalPopulation('generous'); n = Math.max(n + 1, Math.round(n * 1.01))) COUNTS.push(n)
@@ -92,25 +93,34 @@ describe.each([PHONE_DOTS, DESKTOP_MAX])('the map scale with %i dots', (max) => 
 
   it('gives everyone a dot each as soon as they fit', () => {
     for (const count of COUNTS.filter((n) => n <= max)) {
-      expect(layoutMap(count, max)).toEqual({ unit: 1, lit: count })
+      expect(layoutMap(count, max, EVERYONE)).toEqual({ unit: 1, lit: count, dust: 0 })
     }
   })
 
   it('stays full while they do not', () => {
-    for (const count of COUNTS.filter((n) => n > max)) expect(layoutMap(count, max).lit, String(count)).toBe(max)
+    for (const count of COUNTS.filter((n) => n > max)) expect(layoutMap(count, max, EVERYONE).lit, String(count)).toBe(max)
   })
 
   it('never adds a dot, or people to a dot, for a narrower search', () => {
     for (let i = 1; i < COUNTS.length; i++) {
-      const [narrow, wide] = [layoutMap(COUNTS[i - 1], max), layoutMap(COUNTS[i], max)]
+      const [narrow, wide] = [layoutMap(COUNTS[i - 1], max, EVERYONE), layoutMap(COUNTS[i], max, EVERYONE)]
       expect(narrow.lit, String(COUNTS[i])).toBeLessThanOrEqual(wide.lit)
       expect(narrow.unit, String(COUNTS[i])).toBeLessThanOrEqual(wide.unit)
     }
   })
 
+  it('thins the dust from all of it to none as the search narrows to the maximum', () => {
+    expect(layoutMap(EVERYONE, max, EVERYONE).dust).toBe(1)
+    expect(layoutMap(max + 1, max, EVERYONE).dust).toBeLessThan(0.001)
+    for (let i = 1; i < COUNTS.length; i++) {
+      const [narrow, wide] = [layoutMap(COUNTS[i - 1], max, EVERYONE), layoutMap(COUNTS[i], max, EVERYONE)]
+      expect(narrow.dust, String(COUNTS[i])).toBeLessThanOrEqual(wide.dust)
+    }
+  })
+
   it('names a unit that multiplies back to the people found', () => {
     for (const count of COUNTS.filter((n) => n > 0)) {
-      const { lit, unit } = layoutMap(count, max)
+      const { lit, unit } = layoutMap(count, max, EVERYONE)
       expect(Math.abs(lit * unit - count) / count, String(count)).toBeLessThanOrEqual(0.051)
     }
   })
