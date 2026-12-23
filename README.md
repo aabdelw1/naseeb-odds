@@ -140,6 +140,8 @@ The result is drawn two ways, behind a **People / Map** switch.
   and paint on all of them at once. On canvas the same change holds 8.3ms with no frame over
   10ms. Dot alphas are rounded into 16 buckets so a frame is sixteen fills rather than 5,500.
 
+**Quick picks** above the filters are named one-tap searches ("The aunty's list", "MSA president"), listed in [`src/lib/presets.ts`](src/lib/presets.ts). Each is an ordinary set of filters: tapping one replaces the current search, and it stays lit only while the search is exactly that preset. One that doesn't name a gender keeps whoever is being looked for. Add or rename them there; the tests check each still finds someone and survives a shared link.
+
 Filters, in three tabs. Chip groups start on **Any**; tapping chips narrows to just those, and removing them all goes back to Any.
 - **Basics:** gender, age range, ethnicity (Arab / Black / Desi / White / Other), and born in the US (immigrant / 2nd gen / 3rd gen+).
 - **Life:** marital status (never married / divorced, no kids / divorced with kids / widowed / married), height range, minimum education, minimum income (up to $500k), runs their own business, and willing to relocate.
@@ -213,6 +215,7 @@ Anonymous usage stats go to [Umami Cloud](https://cloud.umami.is) (cookie-free, 
 | `filter` | `setting`, `value` (as in the link, or `default`) | A filter or the estimate changes; sliders report once they settle |
 | `search` | `result` (size range, e.g. `100–999`), `filters` (how many are on) | Two seconds after the search stops changing |
 | `tab` | `tab` | A filter tab is opened |
+| `preset` | `preset` (its id) | A quick pick is applied; the filters it changes are also reported as `filter` |
 | `reset` | none | Reset filters is clicked |
 | `share` | `method` (`share sheet` or `copied link`), `placement` (`results` or `count bar`) | A search is shared |
 | `shared-link-open` | `settings` (how many are in the link) | Someone opens a shared search link |

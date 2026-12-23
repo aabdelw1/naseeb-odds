@@ -33,6 +33,7 @@ import {
 import { track } from '../lib/analytics'
 import { pickChip } from '../lib/chips'
 import { formatHeight, formatHeightRange, formatIncome } from '../lib/format'
+import { isPresetActive, PRESETS, togglePreset, type Preset } from '../lib/presets'
 
 interface Option<T> {
   value: T
@@ -88,8 +89,32 @@ export function FilterPanel({ filters, onChange, children }: Props) {
     document.getElementById(`tab-${next}`)?.focus()
   }
 
+  const tapPreset = (preset: Preset) => {
+    if (!isPresetActive(preset, filters)) track('preset', { preset: preset.id })
+    onChange(togglePreset(preset, filters))
+  }
+
   return (
     <aside className="panel">
+      <Field label="Quick picks">
+        <div className="chips" role="group" aria-label="Quick picks">
+          {PRESETS.map((preset) => {
+            const on = isPresetActive(preset, filters)
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                aria-pressed={on}
+                className={on ? 'chip chip--preset is-active' : 'chip chip--preset'}
+                onClick={() => tapPreset(preset)}
+              >
+                {preset.label}
+              </button>
+            )
+          })}
+        </div>
+      </Field>
+
       {/* --slide-index tells the sliding highlight in styles.css which column to sit over. */}
       <div
         className="tabs"
