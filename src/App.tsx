@@ -197,6 +197,9 @@ export default function App() {
         {count > 0 && (
           <div className="legend">
             <span
+              // Keyed on the token so every change remounts and replays the burst; a class
+              // toggled without an intervening render leaves the animation mid-flight.
+              key={scaleShift ?? 'steady'}
               className={`legend-item legend-unit${scaleShift ? ' legend-unit--changed' : ''}`}
               aria-live="polite"
             >
