@@ -1068,3 +1068,102 @@ body.showing-about #root {
 }
 
 }
+
+/*
+ * The map view. The same result as the circle, put where the people actually are: dot
+ * positions come from the 2020 US Religion Census by state, pulled towards each state's metro
+ * areas, and are generated at build time by scripts/build-map.mjs.
+ */
+.view-switch {
+  margin: 20px auto 14px;
+  max-width: 220px;
+}
+
+.us-map {
+  display: block;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  overflow: visible;
+}
+
+/*
+ * The country is a backdrop, not the subject. It is drawn just enough to tell you where you
+ * are looking: at full population the dots themselves draw the United States, and borders any
+ * heavier than this start competing with them.
+ */
+.us-map .states path {
+  fill: rgba(255, 255, 255, 0.022);
+  stroke: rgba(255, 255, 255, 0.09);
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+}
+
+.us-map .dot {
+  fill: var(--accent);
+  opacity: 0;
+  /*
+   * Dots fade rather than appear and vanish, which is why the whole cloud stays mounted. The
+   * stagger is indexed off a shuffled list, so it scatters across the country instead of
+   * sweeping across it.
+   */
+  transition:
+    opacity 420ms ease,
+    transform 420ms cubic-bezier(0.33, 1, 0.68, 1);
+  transition-delay: calc(var(--i) * 3ms);
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0.4);
+}
+
+.us-map .dot.is-on {
+  opacity: 0.85;
+  transform: scale(1);
+}
+
+/*
+ * A dot is 2.3 units of a 975-unit viewBox, so it renders at about 0.8px on a phone, which is
+ * a smudge. SVG geometry properties are settable from CSS, so the dot grows as the map
+ * shrinks and stays a dot at any width.
+ */
+@media (max-width: 620px) {
+  .us-map .dot {
+    r: 3.6;
+  }
+
+  .us-map .states path {
+    stroke-width: 1.1;
+  }
+}
+
+.legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.85;
+}
+
+.map-note {
+  margin: 10px auto 0;
+  max-width: 420px;
+  text-align: center;
+  font-size: 0.74rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .us-map .dot {
+    transition: none;
+    transition-delay: 0ms;
+  }
+}
+
+/* Holds the map's height while its chunk downloads, so the page does not jump. */
+.map-loading {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  aspect-ratio: 975 / 610;
+}

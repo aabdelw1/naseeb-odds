@@ -92,6 +92,28 @@ How many Bay Area Muslims there are is uncertain. [US Religion Census 2020](http
 
 The Bay Area is not modeled separately for heights, prayer or conversion; those follow the national cells. White Muslims there are mostly Afghan, so they earn less than White (mostly Iranian) Muslims nationally.
 
+The result is drawn two ways, behind a **People / Map** switch.
+
+- **People** is the circle: icons packed into a disc, each one worth 1, 10, 100 ... people.
+- **Map** is the same number put where the people actually are. Dot positions are generated at
+  build time by [`scripts/build-map.mjs`](scripts/build-map.mjs) from the [2020 US Religion
+  Census](https://www.usreligioncensus.org/) via the ARDA: every state gets its published
+  share of Muslim adherents, and within a state the dots are pulled towards the metro areas
+  the census's metro table reaches. Multiplying those published shares by census population
+  reproduces the ARDA's own adherent counts (Chicago 454,946; New York 906,604; Washington
+  212,671; Detroit 196,878), which is the check that it is the right denominator. Everything
+  the metro table does not reach stays in its state, spread evenly, rather than being given an
+  invented city.
+- The cloud is **shuffled**, which is what lets one list serve every search: lighting the first
+  N dots is an unbiased sample of the country, so a search with 2,584 people in it draws 2,584
+  dots, one per person, in the places 2,584 people would be.
+- **The map does not reshape with the filters.** Narrowing to Arab, or to $250k, thins every
+  city by the same proportion, because the model has no geography in it beyond a US / Bay Area
+  switch. Lighting up Dearborn for Arab and Minneapolis for Somali would mean ethnicity-by-metro
+  numbers that are mostly not published, so the map says what it is doing underneath it instead.
+- It is ~65KB of generated geography, loaded on demand rather than on first paint, so the
+  opening page is the same weight it was before the map existed.
+
 Filters, in three tabs. Chip groups start on **Any**; tapping chips narrows to just those, and removing them all goes back to Any.
 - **Basics:** gender, age range, ethnicity (Arab / Black / Desi / White / Other), and born in the US (immigrant / 2nd gen / 3rd gen+).
 - **Life:** marital status (never married / divorced, no kids / divorced with kids / widowed / married), height range, minimum education, minimum income (up to $500k), runs their own business, and willing to relocate.
