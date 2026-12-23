@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { track } from '../lib/analytics'
+import type { CardSearch } from '../lib/shareCard'
+import { ShareDialog } from './ShareDialog'
 
 interface Props {
   /** Message sent along with the link to the current search. */
@@ -8,12 +10,19 @@ interface Props {
   placement: 'results' | 'count bar' | 'rarity'
   /** The first time this changes, the button glows to draw the eye. */
   nudgeKey?: unknown
+  /** The search to draw as a picture. Without it the button shares the link straight away. */
+  card?: CardSearch
 }
 
-/** Shares the current search link: the native share sheet on phones, otherwise copies it. */
-export function ShareButton({ text, placement, nudgeKey }: Props) {
+/**
+ * Shares the current search: as a picture or a link where there is a card to draw, otherwise
+ * just the link, through the native share sheet on phones and by copying it elsewhere.
+ */
+export function ShareButton({ text, placement, nudgeKey, card }: Props) {
   const [copied, setCopied] = useState(false)
   const [nudging, setNudging] = useState(false)
+  // The search as it stood when the button was pressed; null while the dialog is shut.
+  const [sharing, setSharing] = useState<CardSearch | null>(null)
   const initialKey = useRef(nudgeKey)
 
   // Glow once, the first time the search changes, so people notice they can share their result.
@@ -21,7 +30,7 @@ export function ShareButton({ text, placement, nudgeKey }: Props) {
     if (nudgeKey !== initialKey.current) setNudging(true)
   }, [nudgeKey])
 
-  const share = async () => {
+  const shareLink = async () => {
     const url = window.location.href
     if (navigator.share) {
       try {
@@ -50,10 +59,26 @@ export function ShareButton({ text, placement, nudgeKey }: Props) {
     .join(' ')
 
   return (
-    <button type="button" className={className} onClick={share} aria-label={compact ? label : undefined}>
-      {copied ? <CheckIcon /> : <ShareIcon />}
-      {!compact && <span>{label}</span>}
-    </button>
+    <>
+      <button
+        type="button"
+        className={className}
+        onClick={card ? () => setSharing(card) : shareLink}
+        aria-label={compact ? label : undefined}
+      >
+        {copied ? <CheckIcon /> : <ShareIcon />}
+        {!compact && <span>{label}</span>}
+      </button>
+      {sharing && (
+        <ShareDialog
+          search={sharing}
+          onShared={(method) => track('share', { method, placement })}
+          onShareLink={shareLink}
+          linkCopied={copied}
+          onClose={() => setSharing(null)}
+        />
+      )}
+    </>
   )
 }
 

@@ -214,7 +214,7 @@ Anonymous usage stats go to [Umami Cloud](https://cloud.umami.is) (cookie-free, 
 | `search` | `result` (size range, e.g. `100–999`), `filters` (how many are on) | Two seconds after the search stops changing |
 | `tab` | `tab` | A filter tab is opened |
 | `reset` | none | Reset filters is clicked |
-| `share` | `method` (`share sheet` or `copied link`), `placement` (`results` or `count bar`) | A search is shared |
+| `share` | `method` (`share sheet` or `copied link` for the link, `image share sheet` or `image download` for the card), `placement` (`results` or `count bar`) | A search is shared |
 | `shared-link-open` | `settings` (how many are in the link) | Someone opens a shared search link |
 
 When running locally, events are logged to the console instead.

@@ -14,14 +14,12 @@ import {
   countActive,
   countMatching,
   DEFAULT_FILTERS,
-  impliesAdults,
   totalPopulation,
   type Filters,
-  type SexFilter,
 } from './lib/filters'
-import { ADULT_AGE, AGE_MAX, AGE_MIN } from './data/population'
-import { agedLabel, formatCount } from './lib/format'
+import { formatCount } from './lib/format'
 import { logSearch, SEARCH_SETTLE_MS } from './lib/searchLogClient'
+import { GROUP, placeName, whoWasCounted } from './lib/searchWords'
 import { searchUrl, URL_UPDATE_DELAY_MS, writeSearchUrl } from './lib/urlSync'
 import { changedSettings, fromSearchParams, toSearchParams, type SearchState } from './lib/urlState'
 import { useIsVisible } from './lib/useIsVisible'
@@ -30,18 +28,10 @@ import { isGlassIn, isLit, isMounted, isWide, useZoomPhase } from './lib/zoomPha
 import { funnelFor } from './lib/funnel'
 import { useTweenedNumber } from './lib/useTweenedNumber'
 
-/** What to call the people a search is drawn from. `short` is for the phone count bar. */
 // ~70KB of generated geography. Nobody pays for it until they press Map.
 const MapView = lazy(() => import('./components/MapView').then((m) => ({ default: m.MapView })))
 const ZoomGlass = lazy(() => import('./components/ZoomGlass').then((m) => ({ default: m.ZoomGlass })))
 const FunnelView = lazy(() => import('./components/FunnelView').then((m) => ({ default: m.FunnelView })))
-
-const GROUP: Record<SexFilter, { full: string; short: string }> = {
-  any: { full: 'Muslims', short: 'Muslims' },
-  male: { full: 'Muslim men', short: 'men' },
-  female: { full: 'Muslim women', short: 'women' },
-}
-
 
 export default function App() {
   // The search lives in the page address, so a shared link reopens the same search.
@@ -49,7 +39,7 @@ export default function App() {
   const [filters, setFilters] = useState<Filters>(initial.filters)
   const [estimate, setEstimate] = useState<EstimateLevel>(initial.estimate)
   const bayArea = filters.region === 'bayArea'
-  const place = bayArea ? 'the Bay Area' : 'the US'
+  const place = placeName(filters)
   const total = totalPopulation(estimate, filters.region)
   // The count animates every frame, so only recount when the inputs change.
   const count = useMemo(() => countMatching(filters, estimate), [filters, estimate])
@@ -121,8 +111,6 @@ export default function App() {
   // used to sit here is gone: the crowd shows the same thing now, and showing it twice in
   // three stacked lines of arithmetic buried the figure people came for.
   const group = GROUP[filters.sex]
-  const peerFrom = impliesAdults(filters) ? Math.max(filters.ageMin, ADULT_AGE) : filters.ageMin
-  const aged = agedLabel(peerFrom, filters.ageMax, AGE_MIN, AGE_MAX)
 
   useEffect(() => {
     const settings = [...toSearchParams(initial).keys()].length
@@ -176,6 +164,8 @@ export default function App() {
       ? ` ${formatCount(count)} total for me`
       : `There are about ${formatCount(total)} Muslims in ${place}. How many match your standards?`
 
+  const card = { filters, estimate, count, layout, maleShare }
+
   return (
     <div className="app">
       <PersonSymbol />
@@ -187,7 +177,7 @@ export default function App() {
           Naseeb <span>Odds</span>
         </h1>
         <p>What are the chances of finding your match in the US?</p>
-        <ShareButton text={shareText} placement="results" nudgeKey={count} />
+        <ShareButton text={shareText} placement="results" nudgeKey={count} card={card} />
       </header>
 
       <main className="layout">
@@ -204,8 +194,7 @@ export default function App() {
             {displayedCount}
           </div>
           <div className="count-caption">
-            {group.full} in {place}
-            {aged}
+            {whoWasCounted(filters)}
           </div>
           </div>
           {showMap && <ViewSwitch value={view} onChange={setView} />}
@@ -385,7 +374,7 @@ export default function App() {
         {/* Kept short: the bubble is one line, and it has to fit on a 320px phone. */}
         {/* Shorter than the line above it: the longest rate ran off a 320px screen with ", aged". */}
         <span aria-hidden="true">{`${group.full} in ${place}`}</span>
-        <ShareButton text={shareText} placement="count bar" />
+        <ShareButton text={shareText} placement="count bar" card={card} />
       </div>
     </div>
   )
