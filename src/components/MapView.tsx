@@ -72,7 +72,17 @@ interface Props {
 }
 
 export function MapView({ layout, maleShare }: Props) {
-  const { total, lit, unit } = layout
+  /*
+   * Below one dot the map cannot draw a pool and a share at the same time without lying about
+   * one of them: the cloud is 5,500 positions, and a pool of 300,000 does not fit in it at one
+   * dot per person. So it stops drawing a pool and draws only the matches, one dot each, where
+   * they live. No denominator is implied, because none is on screen - "here are the 19" is a
+   * question the map can answer honestly, and "19 out of how many" is left to the crowd.
+   */
+  const zoomed = layout.zoom !== null
+  const lit = zoomed ? Math.min(layout.zoom!.lit, DOTS.length) : layout.lit
+  const total = zoomed ? lit : layout.total
+  const unit = zoomed ? 1 : layout.unit
   const canvasRef = useRef<HTMLCanvasElement>(null)
   /** Current opacity of every dot, carried across renders so a fade can be interrupted. */
   const alphas = useRef<Float32Array>()
