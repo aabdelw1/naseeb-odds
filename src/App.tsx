@@ -20,7 +20,7 @@ import {
   type SexFilter,
 } from './lib/filters'
 import { ADULT_AGE, AGE_MAX, AGE_MIN } from './data/population'
-import { agedLabel, agedShort, formatCount, formatOneIn } from './lib/format'
+import { agedLabel, formatCount } from './lib/format'
 import { logSearch, SEARCH_SETTLE_MS } from './lib/searchLogClient'
 import { searchUrl, URL_UPDATE_DELAY_MS, writeSearchUrl } from './lib/urlSync'
 import { changedSettings, fromSearchParams, toSearchParams, type SearchState } from './lib/urlState'
@@ -49,14 +49,26 @@ export default function App() {
   const total = totalPopulation(estimate, filters.region)
   // The count animates every frame, so only recount when the inputs change.
   const count = useMemo(() => countMatching(filters, estimate), [filters, estimate])
-  const layout = useMemo(() => layoutCrowd(count, total), [count, total])
-  const mapLayout = useMemo(() => layoutMap(count, total), [count, total])
-  // The crowd's mix of brothers and sisters is the model's, not a guess, so the field reads
-  // true before any filter is touched.
+  /*
+   * The crowd the search is drawn from. Picking brothers or sisters chooses WHICH crowd you
+   * are looking at rather than dimming half of the one you had, so a search for brothers is a
+   * full field of brothers with nothing greyed out, and every other filter dims from there.
+   * Greying out the sisters made the sex filter look like a standard that people fail.
+   */
+  const pool = useMemo(
+    () => countMatching({ ...DEFAULT_FILTERS, region: filters.region, sex: filters.sex }, estimate),
+    [filters.region, filters.sex, estimate],
+  )
+  const layout = useMemo(() => layoutCrowd(count, pool), [count, pool])
+  const mapLayout = useMemo(() => layoutMap(count, pool), [count, pool])
+  // Everyone in the field is the sex being searched for; with "Anyone" it is the model's own
+  // mix rather than a guess.
   const maleShare = useMemo(() => {
+    if (filters.sex === 'male') return 1
+    if (filters.sex === 'female') return 0
     const men = countMatching({ ...DEFAULT_FILTERS, region: filters.region, sex: 'male' }, estimate)
-    return total === 0 ? 0.5 : men / total
-  }, [filters.region, estimate, total])
+    return pool === 0 ? 0.5 : men / pool
+  }, [filters.sex, filters.region, estimate, pool])
   // Which picture of the result is showing. The circle answers "how many"; the map answers
   // "where", which is the question people ask next and could not ask before.
   const [view, setView] = useState<ViewMode>('people')
@@ -67,7 +79,6 @@ export default function App() {
   const showMap = !bayArea
   const activeView: ViewMode = showMap ? view : 'people'
   const activeScale = activeView === 'people' ? layout : mapLayout
-  const mark = activeView === 'people' ? 'figure' : 'dot'
   // Announced rather than left to be noticed: see src/lib/useScaleShift.ts.
   const scaleShift = useScaleShift(activeScale.unit, activeView)
   const tweenedCount = useTweenedNumber(count)
@@ -76,36 +87,12 @@ export default function App() {
   const countVisible = useIsVisible(countRef)
   const activeFilters = Object.values(countActive(filters)).reduce((sum, active) => sum + active, 0)
 
-  // Two lines, not three: one naming the people the search is drawn from, one saying how rare
-  // it is among them. The age range belongs in the first, so the second never has to repeat it.
-  //
-  // A share of every Muslim man alive says little when the search is for men 25 to 35, because
-  // most of that denominator was never in the running. The pool is therefore the same sex and
-  // the same age range — "one in how many of the people I'd actually meet". Children come out of
-  // it whenever they are out of the count, or the rate would be measured against people who
-  // could not have matched.
+  // One line under the number, naming who was counted. The "1 in N of 222,361" framing that
+  // used to sit here is gone: the crowd shows the same thing now, and showing it twice in
+  // three stacked lines of arithmetic buried the figure people came for.
   const group = GROUP[filters.sex]
   const peerFrom = impliesAdults(filters) ? Math.max(filters.ageMin, ADULT_AGE) : filters.ageMin
   const aged = agedLabel(peerFrom, filters.ageMax, AGE_MIN, AGE_MAX)
-  const peers = useMemo(
-    () =>
-      countMatching(
-        { ...DEFAULT_FILTERS, region: filters.region, sex: filters.sex, ageMin: peerFrom, ageMax: filters.ageMax },
-        estimate,
-      ),
-    [filters.region, filters.sex, peerFrom, filters.ageMax, estimate],
-  )
-  // "1 in 1" is no insight, and an empty search has no rate at all.
-  const showRate = count > 0 && peers > 0 && peers / count >= 1.5
-  // Count the rate up and down the way the headline number does. A rate is a ratio, so it is
-  // tweened through its logarithm: every frame multiplies by the same factor instead of adding
-  // the same amount. Counting 1 in 230,000 down to 1 in 37 the straight way would spend almost
-  // the whole animation in the thousands and then drop the last three digits in one frame.
-  const rate = Math.exp(useTweenedNumber(Math.log(showRate ? peers / count : 1)))
-  const oneIn = showRate ? formatOneIn(1 / rate) : null
-  // The pool counts up and down like the headline number. It is a count of people rather
-  // than a ratio, so it is tweened straight instead of through a logarithm.
-  const displayedPeers = formatCount(Math.round(useTweenedNumber(peers)))
 
   useEffect(() => {
     const settings = [...toSearchParams(initial).keys()].length
@@ -186,21 +173,10 @@ export default function App() {
           <div className="count" ref={countRef}>
             {displayedCount}
           </div>
-          {/* Naming the pool is what gives the headline its weight: 276 means nothing until you
-              know it was drawn from 353,807 people. The "of" only appears alongside a rate, since
-              without one there is no ratio for the pool to be the denominator of. */}
           <div className="count-caption">
-            {oneIn && <>of {displayedPeers} </>}
             {group.full} in {place}
             {aged}
           </div>
-          {/* Reads on from the line above: "of 353,807 Muslim men in the US, aged 24-31 — 1 in
-              1,300 match the rest of your search." */}
-          {oneIn && (
-            <div className="count-rate">
-              {oneIn} match <span>the rest of your search</span>
-            </div>
-          )}
           </div>
           {showMap && <ViewSwitch value={view} onChange={setView} />}
         </div>
@@ -233,17 +209,7 @@ export default function App() {
               )}
               = {formatCount(activeScale.unit)} {activeScale.unit === 1 ? 'person' : 'people'}
             </span>
-            {/* Only while it is news. The crowd just got fuller off the back of a narrower
-                search, and this is the sentence that stops that reading as good news. */}
-            {scaleShift && (
-              <span className="legend-shift">
-                {scaleShift === 'in' ? (
-                  <>Zoomed in &middot; more {mark}s, not more people</>
-                ) : (
-                  <>Zoomed out &middot; fewer {mark}s, not fewer people</>
-                )}
-              </span>
-            )}
+
             {activeView === 'people' && filters.sex !== 'female' && (
               <span className="legend-item">
                 <span className="legend-dot legend-dot--brother" />
@@ -306,9 +272,7 @@ export default function App() {
         <strong aria-hidden="true">{displayedCount}</strong>
         {/* Kept short: the bubble is one line, and it has to fit on a 320px phone. */}
         {/* Shorter than the line above it: the longest rate ran off a 320px screen with ", aged". */}
-        <span aria-hidden="true">
-          {oneIn ? `${oneIn} ${group.short}${agedShort(peerFrom, filters.ageMax, AGE_MIN, AGE_MAX)}` : `${group.full} in ${place}`}
-        </span>
+        <span aria-hidden="true">{`${group.full} in ${place}`}</span>
         <ShareButton text={shareText} placement="count bar" />
       </div>
     </div>
