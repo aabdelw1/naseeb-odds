@@ -24,6 +24,7 @@ const preset = (id: string, label: string, changes: Partial<Filters>): Preset =>
 
 export const PRESETS: Preset[] = [
   preset('aunty', 'The aunty’s list', {
+    sex: 'male',
     ageMin: 24,
     ageMax: 32,
     marital: ['neverMarried'],
