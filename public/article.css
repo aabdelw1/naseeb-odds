@@ -100,6 +100,23 @@ li {
   color: var(--muted);
 }
 
+/* Who a guide is written for, above its title, on a page that has a twin for the other reader. */
+.audience {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 12px 0 0;
+  font-size: 0.95rem;
+}
+
+.audience strong {
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--bg);
+}
+
 .lede {
   font-size: 1.05rem;
   color: var(--text);

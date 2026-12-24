@@ -73,4 +73,12 @@ describe('the guides', () => {
       })
     })
   }
+
+  it("says the brothers' guide is for men before its title, and points sisters to theirs", () => {
+    const html = pages['../../public/why-am-i-still-single/index.html']
+    expect(first(html, /<title>([^<]+)<\/title>/)).toContain('For Muslim Men')
+    const top = html.slice(html.indexOf('<body>'), html.indexOf('<h1>'))
+    expect(top).toContain('This guide is for Muslim men.')
+    expect(top).toContain('href="/why-am-i-not-married/"')
+  })
 })
