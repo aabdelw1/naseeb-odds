@@ -43,7 +43,8 @@ body {
  * middle of it, and it does so smoothly rather than in steps.
  *
  * --picture-width is the widest the map can be and still fit on screen with the count above it
- * and the legend below, so it comes from the window's height. The page is then as wide as the
+ * and the legend and footer links below, so it comes from the window's height (it is set with the
+ * footer, under "Matches the layout breakpoint"). The page is then as wide as the
  * filters and that picture need. --grow runs from 0 to 3px on whichever of width and height is
  * tighter, and the filters, bars and legend add multiples of it to their usual sizes.
  *
@@ -53,7 +54,6 @@ body {
   .app:not(.rare) {
     --grow: clamp(0px, min((100vw - 1280px) * 0.0025, (100vh - 720px) * 0.0045), 3px);
     --panel-width: calc(348px + 36 * var(--grow));
-    --picture-width: min(1840px, (100vh - 310px) * 975 / 610);
     max-width: max(1280px, var(--picture-width) + var(--panel-width) + 24px + 4 * var(--grow) + 96px);
   }
 }
@@ -1568,10 +1568,59 @@ body.showing-about #root {
   /*
    * Hold the crowd inside the viewport so the count above it and the legend below it are on
    * screen together. The field is about 1.6 times as wide as it is tall, so the height budget
-   * is what binds; the rest of the column takes roughly 300px.
+   * is what binds; the rest of the column and the footer take roughly 355px.
    */
   .crowd {
-    max-height: max(220px, calc(100vh - 300px));
+    max-height: max(220px, calc(100vh - 355px - 6 * var(--grow)));
+  }
+
+  /*
+   * The footer links stay at the bottom of the window, however short it is or long the filters
+   * are, so nobody has to scroll to find them. The pictures are sized to end above the bar.
+   */
+  .app:not(.rare) {
+    --picture-width: clamp(400px, (100vh - 350px - 6 * var(--grow)) * 975 / 610, 1840px);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    padding-bottom: 0;
+  }
+
+  .app:not(.rare) .us-map-stack {
+    width: 100%;
+    max-width: var(--picture-width);
+    margin-inline: auto;
+  }
+
+  /* The opened-up figure is square and takes about 62% of the picture's width, so capping the
+     width is what caps its height. On .picture itself, so opening the zoom doesn't resize it. */
+  .app:not(.rare) .picture {
+    width: 100%;
+    max-width: max(440px, calc((100vh - 385px - 9 * var(--grow)) * 1.62 + 42px));
+    margin-inline: auto;
+  }
+
+  .app:not(.rare) .footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    flex-wrap: nowrap;
+    margin-top: auto;
+    padding: 10px 0;
+    background: var(--bg);
+  }
+
+  .app:not(.rare) .layout {
+    margin-bottom: 16px;
+  }
+
+  .app:not(.rare) .footer-links {
+    flex: none;
+  }
+
+  /* Tabbing to a filter scrolls it clear of the bar rather than behind it. */
+  html {
+    scroll-padding-bottom: 72px;
   }
 }
 
