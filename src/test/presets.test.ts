@@ -47,10 +47,10 @@ describe('presets', () => {
 
   it('keep who you are looking for unless the preset says otherwise', () => {
     const brothers = { ...DEFAULT_FILTERS, sex: 'male' as const }
-    const on = togglePreset(byId('aunty'), brothers)
+    const on = togglePreset(byId('msa'), brothers)
     expect(on.sex).toBe('male')
-    expect(active(on)).toEqual(['aunty'])
-    expect(togglePreset(byId('aunty'), on)).toEqual(brothers)
+    expect(active(on)).toEqual(['msa'])
+    expect(togglePreset(byId('msa'), on)).toEqual(brothers)
     expect(togglePreset(byId('founder'), brothers).sex).toBe('female')
   })
 })
