@@ -28,7 +28,9 @@ export const PRESETS: Preset[] = [
     ageMax: 32,
     marital: ['neverMarried'],
     minEducation: 'bachelors',
+    minIncome: 100_000,
     praysFiveDaily: true,
+    mosqueWeekly: true,
   }),
   preset('msa', 'MSA president', {
     ageMin: 20,
