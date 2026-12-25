@@ -1575,8 +1575,9 @@ body.showing-about #root {
   }
 
   /*
-   * The footer links stay at the bottom of the window, however short it is or long the filters
-   * are, so nobody has to scroll to find them. The pictures are sized to end above the bar.
+   * The footer sits at the bottom of the window when everything fits, and the pictures are sized
+   * to leave it room. On a shorter window it follows the filters and is scrolled to: it is not
+   * pinned, on purpose.
    */
   .app:not(.rare) {
     --picture-width: clamp(400px, (100vh - 350px - 6 * var(--grow)) * 975 / 610, 1840px);
@@ -1601,13 +1602,9 @@ body.showing-about #root {
   }
 
   .app:not(.rare) .footer {
-    position: sticky;
-    bottom: 0;
-    z-index: 5;
     flex-wrap: nowrap;
     margin-top: auto;
     padding: 10px 0;
-    background: var(--bg);
   }
 
   .app:not(.rare) .layout {
@@ -1616,11 +1613,6 @@ body.showing-about #root {
 
   .app:not(.rare) .footer-links {
     flex: none;
-  }
-
-  /* Tabbing to a filter scrolls it clear of the bar rather than behind it. */
-  html {
-    scroll-padding-bottom: 72px;
   }
 }
 
