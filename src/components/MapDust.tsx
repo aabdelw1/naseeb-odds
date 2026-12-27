@@ -14,7 +14,7 @@ import { MAP_HEIGHT, MAP_WIDTH } from '../data/usMap'
  * each pixel keeps count of its specks, so taking one away does not mean redrawing the rest.
  */
 const DESKTOP_SPECKS = 220_000
-const PHONE_SPECKS = 132_000
+export const PHONE_SPECKS = 132_000
 /** ViewBox units a speck strays from its dot. Half stay close, half spread out from the cities. */
 const NEAR = 5
 const FAR = 15
@@ -40,12 +40,12 @@ interface Field {
   shown: number
 }
 
-const rgb = (css: string): [number, number, number] => {
+export const rgb = (css: string): [number, number, number] => {
   const n = parseInt(css.trim().slice(1), 16)
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }
 
-function buildField(
+export function buildField(
   canvas: HTMLCanvasElement,
   width: number,
   dots: [number, number][],
@@ -84,7 +84,7 @@ function buildField(
 }
 
 /** Adds or removes specks from the end of the list until `count` are drawn. */
-function showSpecks(field: Field, count: number, maleShare: number, male: number[], female: number[]) {
+export function showSpecks(field: Field, count: number, maleShare: number, male: number[], female: number[]) {
   const { image, pixels, piles } = field
   const data = image.data
   for (; field.shown < count; field.shown++) {

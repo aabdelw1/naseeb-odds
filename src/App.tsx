@@ -180,7 +180,7 @@ export default function App() {
       ? ` ${formatCount(count)} total for me`
       : `There are about ${formatCount(total)} Muslims in ${place}. How many match your standards?`
 
-  const card = { filters, estimate, count, layout, maleShare }
+  const card = { filters, estimate, count, maleShare }
 
   return (
     <div className="app">
