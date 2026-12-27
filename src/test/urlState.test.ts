@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ESTIMATE_LEVELS } from '../data/estimates'
+import { DEFAULT_ESTIMATE, ESTIMATE_LEVELS } from '../data/estimates'
 import { AGE_MAX, AGE_MIN, HEIGHT_MAX, HEIGHT_MIN } from '../data/population'
 import {
   ALL_ETHNICITIES,
@@ -51,8 +51,26 @@ function randomFilters(): Filters {
 
 describe('search links', () => {
   it('are empty for the default search', () => {
-    expect(toSearchParams({ filters: DEFAULT_FILTERS, estimate: 'realistic' }).toString()).toBe('')
-    expect(fromSearchParams(new URLSearchParams(''))).toEqual({ filters: DEFAULT_FILTERS, estimate: 'realistic' })
+    expect(toSearchParams({ filters: DEFAULT_FILTERS, estimate: 'generous' }).toString()).toBe('')
+    expect(fromSearchParams(new URLSearchParams(''))).toEqual({ filters: DEFAULT_FILTERS, estimate: 'generous' })
+  })
+
+  it('open at Realistic when they hold a search but no estimate, as links did when it was the default', () => {
+    for (const link of ['sex=female', 'age=23-28&prays=1', 'fit=1', 'ethnicity=none', 'sex=female&utm_source=x']) {
+      expect(fromSearchParams(new URLSearchParams(link)).estimate, link).toBe('realistic')
+    }
+    expect(fromSearchParams(new URLSearchParams('sex=female&estimate=conservative')).estimate).toBe('conservative')
+  })
+
+  it('open at the default estimate when they hold no search', () => {
+    expect(fromSearchParams(new URLSearchParams('utm_source=x&debug=')).estimate).toBe(DEFAULT_ESTIMATE)
+  })
+
+  it('name the estimate whenever they hold a search', () => {
+    for (const estimate of ESTIMATE_LEVELS) {
+      const params = toSearchParams({ filters: { ...DEFAULT_FILTERS, sex: 'female' }, estimate })
+      expect(params.get('estimate')).toBe(estimate)
+    }
   })
 
   it('reopen exactly the same search', () => {
@@ -90,7 +108,7 @@ describe('search links', () => {
     const state = fromSearchParams(
       new URLSearchParams('sex=robot&age=5-200&height=70-60&income=123&ethnicity=martian&education=phd&estimate=wild&prays=yes'),
     )
-    expect(state).toEqual({ filters: DEFAULT_FILTERS, estimate: 'realistic' })
+    expect(state).toEqual({ filters: DEFAULT_FILTERS, estimate: 'generous' })
   })
 
   it('keep chip selections in a fixed order', () => {
@@ -99,22 +117,25 @@ describe('search links', () => {
   })
 
   it('report which settings changed between two searches', () => {
-    const before = { filters: DEFAULT_FILTERS, estimate: 'realistic' as const }
+    const before = { filters: DEFAULT_FILTERS, estimate: DEFAULT_ESTIMATE }
     const after = {
       filters: { ...DEFAULT_FILTERS, sex: 'female' as const, ageMin: 23, ageMax: 28 },
-      estimate: 'generous' as const,
+      estimate: 'realistic' as const,
     }
     expect(changedSettings(before, after)).toEqual([
       { setting: 'sex', value: 'female' },
       { setting: 'age', value: '23-28' },
-      { setting: 'estimate', value: 'generous' },
+      { setting: 'estimate', value: 'realistic' },
     ])
     expect(changedSettings(after, before).map((change) => change.value)).toEqual(['default', 'default', 'default'])
     expect(changedSettings(after, after)).toEqual([])
+    // The link starts naming the estimate here, but nobody touched the switch.
+    const filtered = { ...before, filters: { ...DEFAULT_FILTERS, sex: 'female' as const } }
+    expect(changedSettings(before, filtered)).toEqual([{ setting: 'sex', value: 'female' }])
   })
 
   it('leave out the hidden Bay Area option', () => {
-    const params = toSearchParams({ filters: { ...DEFAULT_FILTERS, region: 'bayArea' }, estimate: 'realistic' })
+    const params = toSearchParams({ filters: { ...DEFAULT_FILTERS, region: 'bayArea' }, estimate: DEFAULT_ESTIMATE })
     expect(params.toString()).toBe('')
   })
 })

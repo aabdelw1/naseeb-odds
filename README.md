@@ -73,14 +73,14 @@ Height depends on sex, ethnicity and birthplace. Improve these before quoting an
 
 The Conservative / Realistic / Generous switch under the count sets how hopeful the count is. It moves the biggest uncertainties within plausible ranges:
 
-| | Conservative | Realistic (default) | Generous |
+| | Conservative | Realistic | Generous (default) |
 | --- | --- | --- | --- |
 | US Muslims | 3.45M (Pew 2017) | 4.5M (US Religion Census 2020) | 5.5M (a 2026 estimate) |
 | Bay Area Muslims | 139k (US Religion Census 2020, nine counties) | 195k (in between) | 250k (Bay Area Muslim Study, 2013) |
 | Prayer and mosque rates | ~6 points lower | as reported | ~6 points higher |
 | Earnings | 10% lower | as reported | 10% higher |
 
-The model is calibrated and tested at Realistic.
+The model is calibrated and tested at Realistic. Links that hold a search always name their estimate; one without it dates from when Realistic was the default, and opens at Realistic.
 
 ## Bay Area
 

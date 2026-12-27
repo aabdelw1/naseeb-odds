@@ -7,7 +7,7 @@ import { DESKTOP_DOTS, layoutMap, maxDotsForScreen, type MapScale } from './lib/
 import { Crowd, layoutCrowd, PersonIcon, PersonSymbol } from './components/Crowd'
 import { SearcherPrompt, useSearcher } from './components/SearcherPrompt'
 import { ShareButton } from './components/ShareButton'
-import type { EstimateLevel } from './data/estimates'
+import { DEFAULT_ESTIMATE, type EstimateLevel } from './data/estimates'
 import { ABOUT_HASH } from './lib/aboutPage'
 import { resultBucket, track, trackSettled } from './lib/analytics'
 import {
@@ -129,7 +129,7 @@ export default function App() {
   const group = GROUP[filters.sex]
 
   useEffect(() => {
-    const settings = [...toSearchParams(initial).keys()].length
+    const settings = changedSettings({ filters: DEFAULT_FILTERS, estimate: DEFAULT_ESTIMATE }, initial).length
     if (settings > 0) track('shared-link-open', { settings })
   }, [initial])
 

@@ -32,7 +32,7 @@ const archetypes: [string, Partial<RarityProfile>][] = [
 ]
 
 for (const [name, overrides] of archetypes) {
-  const result = computeRarity({ ...EMPTY_PROFILE, age: 30, ...overrides })
+  const result = computeRarity({ ...EMPTY_PROFILE, estimate: 'realistic', age: 30, ...overrides })
   const headline = result.aloneInTheCountry
     ? 'fewer than one man left'
     : `${n(result.count)} men like him, of ${n(result.peers)} his age`

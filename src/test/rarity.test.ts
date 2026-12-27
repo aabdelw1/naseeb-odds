@@ -19,7 +19,7 @@ import { computeRarity, EMPTY_PROFILE, formatOneIn, formatRarity, type RarityPro
 //   2. Rarity must only ever point upward. A man who ticks nothing is not rare, he is everyone,
 //      and nothing he can enter should make him rare for being worse off.
 
-const profile = (overrides: Partial<RarityProfile> = {}): RarityProfile => ({ ...EMPTY_PROFILE, age: 30, ...overrides })
+const profile = (overrides: Partial<RarityProfile> = {}): RarityProfile => ({ ...EMPTY_PROFILE, estimate: 'realistic', age: 30, ...overrides })
 const run = (overrides: Partial<RarityProfile> = {}) => computeRarity(profile(overrides))
 const baseline = run()
 
@@ -177,8 +177,8 @@ describe('traits that are really one fact', () => {
   it('multiplies an independent trait in flat, since nothing else predicts it', () => {
     // Keeping his hair at 50 is uncommon enough to count, and unrelated to anything else here.
     const trait = RARITY_TRAITS.find((candidate) => candidate.id === 'fullHair')!
-    const at50 = computeRarity({ ...EMPTY_PROFILE, age: 50, traits: ['fullHair'] })
-    const peers50 = computeRarity({ ...EMPTY_PROFILE, age: 50 })
+    const at50 = computeRarity({ ...EMPTY_PROFILE, estimate: 'realistic', age: 50, traits: ['fullHair'] })
+    const peers50 = computeRarity({ ...EMPTY_PROFILE, estimate: 'realistic', age: 50 })
     expect(at50.count / peers50.count).toBeCloseTo(traitRate(trait, 50, 0), 4)
   })
 
