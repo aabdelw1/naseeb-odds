@@ -46,12 +46,6 @@ const TABS: Option<FilterTab>[] = [
   { value: 'deen', label: 'Deen' },
 ]
 
-/** Where the button at the end of a tab leads, and what is waiting there. Deen is the last. */
-const NEXT_TAB: Partial<Record<FilterTab, { tab: FilterTab; label: string; holds: string }>> = {
-  basics: { tab: 'life', label: 'Life', holds: 'Marital status, height, income' },
-  life: { tab: 'deen', label: 'Deen', holds: 'Prayer, hijab, sect' },
-}
-
 /** Options in a given order, named from the shared table so the funnel cannot disagree. */
 function toOptions<T extends string>(labels: Record<T, string>, order: readonly T[]): Option<T>[] {
   return order.map((value) => ({ value, label: labels[value] }))
@@ -80,7 +74,8 @@ export function FilterPanel({ filters, onChange, children }: Props) {
   const [showIdeas, setShowIdeas] = useState(false)
   const update = (patch: Partial<Filters>) => onChange({ ...filters, ...patch })
   const active = countActive(filters)
-  const nextTab = NEXT_TAB[tab]
+  // Deen is the last, so it has none.
+  const nextTab = TABS[TABS.findIndex((t) => t.value === tab) + 1]
 
   const openTab = (next: FilterTab) => {
     setTab(next)
@@ -304,15 +299,17 @@ export function FilterPanel({ filters, onChange, children }: Props) {
 
       {/* Phones only: people reach the end of a tab and forget there are others. */}
       {nextTab && (
-        <button type="button" className="next-tab" onClick={() => openNextTab(nextTab.tab)}>
-          <span>
-            <strong>Next: {nextTab.label}</strong>
-            <small>{nextTab.holds}</small>
-          </span>
+        <button
+          type="button"
+          className="next-tab"
+          aria-label={`Next: ${nextTab.label}`}
+          onClick={() => openNextTab(nextTab.value)}
+        >
+          Next
           <svg
             viewBox="0 0 24 24"
-            width="20"
-            height="20"
+            width="18"
+            height="18"
             aria-hidden="true"
             fill="none"
             stroke="currentColor"

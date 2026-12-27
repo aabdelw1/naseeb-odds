@@ -464,36 +464,22 @@ body {
     background: var(--seg-on);
   }
 
+  /* Plain text on purpose: a box here made the panel feel heavy. The padding is tap area. */
   .next-tab {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    width: 100%;
-    padding: 12px 16px;
-    border: 1px solid var(--accent);
-    border-radius: 10px;
-    background: rgba(124, 198, 169, 0.12);
+    align-self: flex-end;
+    gap: 6px;
+    min-height: 44px;
+    margin: -10px 0;
+    padding: 0 0 0 16px;
+    border: 0;
+    background: none;
     color: var(--accent);
     font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .next-tab strong,
-  .next-tab small {
-    display: block;
-  }
-
-  .next-tab strong {
-    font-size: 1rem;
+    font-size: 0.95rem;
     font-weight: 600;
-  }
-
-  .next-tab small {
-    margin-top: 2px;
-    color: var(--soft);
-    font-size: 0.82rem;
+    cursor: pointer;
   }
 }
 
