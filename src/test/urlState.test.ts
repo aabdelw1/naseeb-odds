@@ -41,6 +41,7 @@ function randomFilters(): Filters {
     minIncome: pick(INCOME_STEPS),
     ownsBusiness: random() < 0.5,
     willingToRelocate: random() < 0.5,
+    inShape: random() < 0.5,
     praysFiveDaily: random() < 0.5,
     mosqueWeekly: random() < 0.5,
     sects: maybeSubset(ALL_SECTS),

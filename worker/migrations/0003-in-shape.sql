@@ -1,0 +1,5 @@
+-- Adds the in-shape filter column to a log created before it existed.
+-- Apply with: npm run log:migrate
+-- Safe to run twice: SQLite errors on a duplicate column, which leaves the table as it was.
+
+ALTER TABLE searches ADD COLUMN in_shape INTEGER NOT NULL DEFAULT 0;
