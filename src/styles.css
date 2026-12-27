@@ -1753,6 +1753,42 @@ body.showing-about #root {
   width: calc(184px + 20 * var(--grow));
 }
 
+.view-icon {
+  display: none;
+}
+
+/*
+ * Stacked layout. The switch drops onto a line of its own, where a track the colour of the page
+ * left "People" and "Bars" looking like loose words. Here it is a full-width bar with a visible
+ * edge, and the two views not showing are lit enough to read as buttons.
+ */
+@media (max-width: 860px) {
+  .view-switch {
+    width: 100%;
+    border: 1px solid var(--chip-line);
+    background: var(--panel);
+  }
+
+  .view-switch button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 40px;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .view-switch button:not(.is-active) {
+    color: var(--text);
+  }
+
+  .view-icon {
+    display: block;
+    flex: none;
+  }
+}
+
 .us-map-stack {
   position: relative;
 }
