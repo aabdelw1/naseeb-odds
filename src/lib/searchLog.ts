@@ -55,7 +55,6 @@ export interface SearchLogRow {
   minIncome: number
   biz: 0 | 1
   relocate: 0 | 1
-  inShape: 0 | 1
   prays: 0 | 1
   mosque: 0 | 1
   hijab: 0 | 1
@@ -97,7 +96,7 @@ export function toSearchLogRow(input: unknown): SearchLogRow | null {
   if (typeof f.minIncome !== 'number' || !INCOME_STEPS.includes(f.minIncome)) return null
   if (!isRange(f.ageMin, f.ageMax, AGE_MIN, AGE_MAX)) return null
   if (!isRange(f.heightMin, f.heightMax, HEIGHT_MIN, HEIGHT_MAX)) return null
-  for (const key of ['ownsBusiness', 'willingToRelocate', 'inShape', 'praysFiveDaily', 'mosqueWeekly', 'wearsHijab'] as const) {
+  for (const key of ['ownsBusiness', 'willingToRelocate', 'praysFiveDaily', 'mosqueWeekly', 'wearsHijab'] as const) {
     if (typeof f[key] !== 'boolean') return null
   }
   const ethnicities = listOf(f.ethnicities, ALL_ETHNICITIES)
@@ -121,7 +120,6 @@ export function toSearchLogRow(input: unknown): SearchLogRow | null {
     minIncome: f.minIncome,
     ownsBusiness: f.ownsBusiness as boolean,
     willingToRelocate: f.willingToRelocate as boolean,
-    inShape: f.inShape as boolean,
     praysFiveDaily: f.praysFiveDaily as boolean,
     mosqueWeekly: f.mosqueWeekly as boolean,
     wearsHijab: f.wearsHijab as boolean,
@@ -145,7 +143,6 @@ export function toSearchLogRow(input: unknown): SearchLogRow | null {
     minIncome: checked.minIncome,
     biz: checked.ownsBusiness ? 1 : 0,
     relocate: checked.willingToRelocate ? 1 : 0,
-    inShape: checked.inShape ? 1 : 0,
     prays: checked.praysFiveDaily ? 1 : 0,
     mosque: checked.mosqueWeekly ? 1 : 0,
     hijab: checked.wearsHijab ? 1 : 0,

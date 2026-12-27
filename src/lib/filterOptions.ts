@@ -64,8 +64,6 @@ export interface Filters {
   ownsBusiness: boolean
   /** Would move city for a marriage. Adults; see src/data/relocation.ts for how soft this is. */
   willingToRelocate: boolean
-  /** Not obese: a BMI under 30. Adults; see src/data/fitness.ts. */
-  inShape: boolean
   praysFiveDaily: boolean
   mosqueWeekly: boolean
   /** Applies to women only; brothers in the same search are left alone. */
@@ -90,7 +88,6 @@ export const DEFAULT_FILTERS: Filters = {
   minIncome: 0,
   ownsBusiness: false,
   willingToRelocate: false,
-  inShape: false,
   praysFiveDaily: false,
   mosqueWeekly: false,
   wearsHijab: false,
@@ -120,7 +117,6 @@ export function countActive(filters: Filters): Record<FilterTab, number> {
       filters.minIncome > 0,
       filters.ownsBusiness,
       filters.willingToRelocate,
-      filters.inShape,
     ]),
     deen: active([
       filters.praysFiveDaily,

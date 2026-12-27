@@ -229,7 +229,7 @@ export function FilterPanel({ filters, onChange, children }: Props) {
           />
         </Field>
 
-        <Field label="Lifestyle">
+        <Field label="Work">
           <div className="toggles">
             <Toggle
               label="Runs their own business"
@@ -241,11 +241,10 @@ export function FilterPanel({ filters, onChange, children }: Props) {
               checked={filters.willingToRelocate}
               onChange={(willingToRelocate) => update({ willingToRelocate })}
             />
-            <Toggle label="In shape" checked={filters.inShape} onChange={(inShape) => update({ inShape })} />
           </div>
         </Field>
 
-        <p className="hint">In shape means not obese (BMI under 30). Height, education and lifestyle filters only count adults.</p>
+        <p className="hint">Height, education and work filters only count adults.</p>
       </TabPanel>
 
       <TabPanel id="deen" current={tab}>

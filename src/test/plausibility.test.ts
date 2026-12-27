@@ -382,7 +382,6 @@ describe('the pool the "1 in N" line divides by', () => {
       { mosqueWeekly: true },
       { wearsHijab: true },
       { ownsBusiness: true },
-      { inShape: true },
       { heightMin: 70 },
     ]
     for (const patch of adultOnly) {

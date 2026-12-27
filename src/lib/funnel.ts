@@ -109,9 +109,6 @@ function candidates(filters: Filters): Candidate[] {
   if (filters.willingToRelocate) {
     add('relocate', 'Willing to relocate', (onto) => ({ ...onto, willingToRelocate: true }))
   }
-  if (filters.inShape) {
-    add('fit', 'In shape', (onto) => ({ ...onto, inShape: true }))
-  }
   if (filters.praysFiveDaily) {
     add('prays', 'Prays all five daily', (onto) => ({ ...onto, praysFiveDaily: true }))
   }
