@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS searches (
   min_income INTEGER NOT NULL,     -- 0 means any
   owns_business INTEGER NOT NULL DEFAULT 0,  -- 1 when "runs their own business" was required
   willing_to_relocate INTEGER NOT NULL DEFAULT 0,  -- 1 when "willing to relocate" was required
+  in_shape INTEGER NOT NULL DEFAULT 0,  -- 1 when "in shape" (not obese) was required
   prays INTEGER NOT NULL,          -- 1 when "prays all 5 daily" was required
   mosque INTEGER NOT NULL,
   hijab INTEGER NOT NULL,

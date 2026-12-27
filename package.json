@@ -11,7 +11,7 @@
     "fit": "vite-node scripts/save-fit.mjs",
     "report": "vite-node scripts/report.ts",
     "log:deploy": "npx wrangler@4 deploy --config worker/wrangler.toml",
-    "log:migrate": "npx wrangler@4 d1 execute naseeb-odds-searches --remote --config worker/wrangler.toml --file worker/migrations/0002-willing-to-relocate.sql",
+    "log:migrate": "npx wrangler@4 d1 execute naseeb-odds-searches --remote --config worker/wrangler.toml --file worker/migrations/0003-in-shape.sql",
     "log:schema": "npx wrangler@4 d1 execute naseeb-odds-searches --remote --config worker/wrangler.toml --file worker/schema.sql",
     "log:stats": "node scripts/search-stats.mjs",
     "rarity": "vite-node scripts/rarity-report.ts"

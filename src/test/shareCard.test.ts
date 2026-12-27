@@ -19,6 +19,7 @@ const EVERYTHING: Filters = {
   minIncome: 100_000,
   ownsBusiness: true,
   willingToRelocate: true,
+  inShape: true,
   praysFiveDaily: true,
   mosqueWeekly: true,
   wearsHijab: true,
