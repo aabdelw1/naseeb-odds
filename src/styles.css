@@ -1811,7 +1811,7 @@ body.showing-about #root {
 /* Sits on the count's line, right-aligned, so it never pushes the picture down. */
 .view-switch {
   flex: none;
-  width: calc(184px + 20 * var(--grow));
+  width: calc(124px + 14 * var(--grow));
 }
 
 .view-icon {
