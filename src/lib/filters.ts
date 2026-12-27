@@ -1,16 +1,6 @@
 import { EDUCATION_LEVELS, type Birthplace } from '../data/background'
 import { ESTIMATES, type EstimateLevel } from '../data/estimates'
 import {
-  HIGH_EARNINGS,
-  INCOME_BEYOND_SCHOOLING,
-  OBESITY_BY_AGE,
-  OBESITY_GRADIENT,
-  OBESITY_OVERALL,
-  OBESITY_RATE,
-  SCHOOLING,
-  SURVEY_GROUP,
-} from '../data/fitness'
-import {
   AGE_MAX,
   ETHNIC_GROUPS,
   HEIGHT_MAX,
@@ -30,7 +20,7 @@ import {
 } from '../data/relocation'
 import { PRACTICE_CORRELATION } from '../data/religion'
 import { ALL_MARITAL_STATUSES, type Filters, type Region } from './filterOptions'
-import { bayAreaCells, CELLS, incomeShare, type Cell, type EarnerKind } from './model'
+import { bayAreaCells, CELLS, incomeShare, type Cell } from './model'
 import { logit, normalCdf, sigmoid } from './stats'
 
 export * from './filterOptions'
@@ -56,7 +46,6 @@ export function impliesAdults(filters: Filters): boolean {
     filters.wearsHijab ||
     filters.ownsBusiness ||
     filters.willingToRelocate ||
-    filters.inShape ||
     filters.marital.length !== ALL_MARITAL_STATUSES.length ||
     filters.minEducation !== 'any'
   )
@@ -82,12 +71,8 @@ export function countMatching(filters: Filters, estimate: EstimateLevel = 'reali
   const heights = heightShares(filters)
   const adultsOnly = impliesAdults(filters)
 
-  const earnerKind = filters.ownsBusiness ? 'owners' : 'all'
-  const shape = filters.inShape ? inShapeTable(cells, earningsFactor, earnerKind) : null
-
   let count = 0
-  for (let i = 0; i < cells.length; i++) {
-    const cell = cells[i]
+  for (const cell of cells) {
     const { band } = cell
     // Assume people are spread evenly across a band's years.
     const overlap = Math.min(hi, band.max) - Math.max(lo, band.min)
@@ -103,17 +88,18 @@ export function countMatching(filters: Filters, estimate: EstimateLevel = 'reali
     // One call, not two. Asking for a business owner on $100k is a joint question: owners
     // have their own earnings curves, so P(owner) x P(income) would be wrong in both
     // directions at once. `owners` answers it from those curves directly.
-    const earning = incomeShare(cell, filters.minIncome, cell.medianIncome * earningsFactor, earnerKind)
-    share *= earning
+    if (filters.ownsBusiness || filters.minIncome > 0) {
+      share *= incomeShare(
+        cell,
+        filters.minIncome,
+        cell.medianIncome * earningsFactor,
+        filters.ownsBusiness ? 'owners' : 'all',
+      )
+    }
     // Relocation reads the income the search is asking for, not the share above it, so it
     // goes after the income term rather than inside it.
     if (filters.willingToRelocate) {
       share *= relocationShare(cell, filters.minIncome, filters.ownsBusiness, earningsFactor)
-    }
-    if (shape && earning > 0) {
-      // How many of the people still in the search are high earners.
-      const high = filters.minIncome >= HIGH_EARNINGS ? 1 : shape.highEarning[i] / earning
-      share *= high * shape.highEarners[i] + (1 - high) * shape.others[i]
     }
     const practices: number[] = []
     if (filters.praysFiveDaily) practices.push(practice(cell.praysFiveDaily))
@@ -174,51 +160,6 @@ function relocationShare(cell: Cell, minIncome: number, ownersOnly: boolean, ear
   // among earners, scaled by how many earn at all.
   const owners = cell.earners * cell.ownsBusiness
   return owners * owner + (1 - owners) * sigmoid(base)
-}
-
-/** One entry per cell, in the cells' own order. */
-interface InShapeTable {
-  /** Share of the cell earning HIGH_EARNINGS or more. */
-  highEarning: Float64Array
-  /** Share in shape among those high earners. */
-  highEarners: Float64Array
-  /** Share in shape among everyone else. */
-  others: Float64Array
-}
-
-/** No slider changes these tables, and a dragged one recounts on every frame, so they are kept. */
-const inShapeTables = new Map<string, InShapeTable>()
-
-function inShapeTable(cells: Cell[], earningsFactor: number, kind: EarnerKind): InShapeTable {
-  const key = `${cells === CELLS ? 'us' : 'bayArea'}|${earningsFactor}|${kind}`
-  let table = inShapeTables.get(key)
-  if (!table) {
-    const rates = cells.map(inShapeRates)
-    table = {
-      highEarning: Float64Array.from(cells, (c) => incomeShare(c, HIGH_EARNINGS, c.medianIncome * earningsFactor, kind)),
-      highEarners: Float64Array.from(rates, (r) => r.highEarners),
-      others: Float64Array.from(rates, (r) => r.others),
-    }
-    inShapeTables.set(key, table)
-  }
-  return table
-}
-
-/**
- * Share of a cell that is not obese: the rate for its background and sex, moved in log-odds by how
- * far its age, its schooling and high earnings each sit from the average. See src/data/fitness.ts.
- */
-function inShapeRates({ sex, ethnicity, birthplace, band, education }: Cell): { highEarners: number; others: number } {
-  if (education === null) return { highEarners: 0, others: 0 }
-  const age = OBESITY_BY_AGE.reduce((found, row) => (band.min >= row.minAge ? row : found))
-  const gradient = OBESITY_GRADIENT[SURVEY_GROUP[ethnicity][birthplace]][sex]
-  const average = logit(gradient.all)
-  const obese =
-    logit(OBESITY_RATE[ethnicity][birthplace][sex]) +
-    (logit(age[sex]) - logit(OBESITY_OVERALL[sex])) +
-    (logit(gradient[SCHOOLING[education]]) - average)
-  const highEarnerShift = INCOME_BEYOND_SCHOOLING * (logit(gradient.highIncome) - average)
-  return { highEarners: 1 - sigmoid(obese + highEarnerShift), others: 1 - sigmoid(obese) }
 }
 
 type HeightShares = Record<Sex, Record<Ethnicity, Record<Birthplace, number>>>

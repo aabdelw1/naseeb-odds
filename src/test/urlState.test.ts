@@ -41,7 +41,6 @@ function randomFilters(): Filters {
     minIncome: pick(INCOME_STEPS),
     ownsBusiness: random() < 0.5,
     willingToRelocate: random() < 0.5,
-    inShape: random() < 0.5,
     praysFiveDaily: random() < 0.5,
     mosqueWeekly: random() < 0.5,
     sects: maybeSubset(ALL_SECTS),
@@ -56,7 +55,7 @@ describe('search links', () => {
   })
 
   it('open at Realistic when they hold a search but no estimate, as links did when it was the default', () => {
-    for (const link of ['sex=female', 'age=23-28&prays=1', 'fit=1', 'ethnicity=none', 'sex=female&utm_source=x']) {
+    for (const link of ['sex=female', 'age=23-28&prays=1', 'ethnicity=none', 'sex=female&utm_source=x']) {
       expect(fromSearchParams(new URLSearchParams(link)).estimate, link).toBe('realistic')
     }
     expect(fromSearchParams(new URLSearchParams('sex=female&estimate=conservative')).estimate).toBe('conservative')
@@ -109,6 +108,13 @@ describe('search links', () => {
       new URLSearchParams('sex=robot&age=5-200&height=70-60&income=123&ethnicity=martian&education=phd&estimate=wild&prays=yes'),
     )
     expect(state).toEqual({ filters: DEFAULT_FILTERS, estimate: 'generous' })
+  })
+
+  it('still open when they carry the retired in-shape filter, with the rest of the search intact', () => {
+    const link = 'sex=female&age=25-30&fit=1&estimate=realistic'
+    const { filters, estimate } = fromSearchParams(new URLSearchParams(link))
+    expect(filters).toEqual({ ...DEFAULT_FILTERS, sex: 'female', ageMin: 25, ageMax: 30 })
+    expect(estimate).toBe('realistic')
   })
 
   it('keep chip selections in a fixed order', () => {

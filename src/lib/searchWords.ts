@@ -75,7 +75,6 @@ export function filterWords(filters: Filters): string[] {
   if (filters.minIncome > 0) words.push(`Earns ${formatIncome(filters.minIncome)}`)
   if (filters.ownsBusiness) words.push('Runs their own business')
   if (filters.willingToRelocate) words.push('Willing to relocate')
-  if (filters.inShape) words.push('In shape')
   if (filters.praysFiveDaily) words.push('Prays all five daily')
   if (filters.mosqueWeekly) words.push('At the masjid weekly')
   // The filter leaves brothers alone, so with both in the search the card can't say it of everyone.
