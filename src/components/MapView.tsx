@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { DOTS, MAP_HEIGHT, MAP_WIDTH, STATE_PATHS } from '../data/usMap'
+import { sexRanks } from '../lib/glassDots'
 import type { MapScale } from '../lib/mapLayout'
 import { MapDust } from './MapDust'
 
@@ -60,24 +61,9 @@ const BUCKETS = 16
  * Brothers and sisters are painted in alternating layers. One colour after the other buried
  * whichever went first wherever dots overlap, so an evenly mixed New York came out all sisters.
  */
-const LAYERS = 8
+export const LAYERS = 8
 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3)
-
-/**
- * A stable pseudo-random rank per dot, so "is this one a brother" is decided once and never
- * moves. DOTS is already shuffled geographically and this is independent of that order, which
- * is what keeps the sexes scattered through the country rather than banded by region.
- */
-function sexRanks(count: number): Float32Array {
-  const ranks = new Float32Array(count)
-  let state = 20260214
-  for (let i = 0; i < count; i++) {
-    state = (state * 1664525 + 1013904223) >>> 0
-    ranks[i] = state / 4294967296
-  }
-  return ranks
-}
 
 interface Props {
   layout: MapScale

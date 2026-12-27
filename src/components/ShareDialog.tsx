@@ -85,7 +85,7 @@ export function ShareDialog({ search, onShared, onShareLink, linkCopied, onClose
       <h2 id="share-title">Share my odds</h2>
       <div className="share-preview">
         {card ? (
-          <img src={card.url} alt={`A card showing ${formatCount(search.count)} matches, your filters and the crowd`} />
+          <img src={card.url} alt={`A card showing ${formatCount(search.count)} matches, your filters and the map`} />
         ) : (
           <p role="status">
             {failed ? "The image couldn't be made here, but the link still works." : 'Drawing your card…'}

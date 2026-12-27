@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_FILTERS, type Filters } from '../lib/filterOptions'
 import { countActive } from '../lib/filters'
 import { filterWords, whoWasCounted } from '../lib/searchWords'
-import { flowRows, glassGrid } from '../lib/shareCardLayout'
+import { flowRows, mapDotRadius } from '../lib/shareCardLayout'
 
 const words = (changes: Partial<Filters>) => filterWords({ ...DEFAULT_FILTERS, ...changes })
 
@@ -80,16 +80,9 @@ describe('the card layout', () => {
     expect(flowRows([], 912, 14)).toEqual([])
   })
 
-  it('fits every dot of an opened figure, in a grid that fills the space', () => {
-    for (const dots of [100, 1_000, 10_000]) {
-      for (const height of [250, 400, 700]) {
-        const { columns, rows, cell } = glassGrid(dots, 912, height)
-        expect(columns * rows, `${dots} in ${height}`).toBeGreaterThanOrEqual(dots)
-        expect((rows - 1) * columns).toBeLessThan(dots)
-        expect(columns * cell).toBeLessThanOrEqual(912 + 1e-6)
-        expect(rows * cell).toBeLessThanOrEqual(height + 1e-6)
-        if (dots === 10_000) expect(columns * rows - dots, `${height}`).toBeLessThan(columns * 0.1)
-      }
-    }
+  it('never draws a dot smaller for a narrower search', () => {
+    const radii = [12_500, 9_000, 1_736, 100, 50, 13, 1, 0].map((lit) => mapDotRadius(lit, 12_500))
+    for (let i = 1; i < radii.length; i++) expect(radii[i]).toBeGreaterThanOrEqual(radii[i - 1])
+    expect(radii[0]).toBeLessThan(2)
   })
 })
