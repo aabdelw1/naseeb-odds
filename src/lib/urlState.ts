@@ -1,4 +1,4 @@
-import { ESTIMATE_LEVELS, type EstimateLevel } from '../data/estimates'
+import { DEFAULT_ESTIMATE, ESTIMATE_LEVELS, type EstimateLevel } from '../data/estimates'
 import { AGE_MAX, AGE_MIN, HEIGHT_MAX, HEIGHT_MIN } from '../data/population'
 import {
   ALL_ETHNICITIES,
@@ -16,6 +16,10 @@ import {
 // A search stored in the page address, so a shared link reopens the same search, e.g.
 // ?sex=female&age=23-28&ethnicity=arab&prays=1. Only settings that differ from the defaults
 // are written, and anything unrecognised is ignored. The hidden Bay Area option is left out.
+//
+// The estimate is the exception: every link with a search in it names its estimate, default or
+// not. Realistic used to be the default and was left out, so a search without an estimate is an
+// older link, and it opens at Realistic to show the number it was shared with.
 
 export interface SearchState {
   filters: Filters
@@ -25,7 +29,16 @@ export interface SearchState {
 const SEXES: SexFilter[] = ['any', 'male', 'female']
 const CONVERTS: ConvertFilter[] = ['any', 'bornMuslim', 'convert']
 
+/** What a search without an estimate meant before links always named one. Never change this. */
+const UNNAMED_ESTIMATE: EstimateLevel = 'realistic'
+
 export function toSearchParams({ filters, estimate }: SearchState): URLSearchParams {
+  const params = filterParams(filters)
+  if (params.toString() !== '' || estimate !== DEFAULT_ESTIMATE) params.set('estimate', estimate)
+  return params
+}
+
+function filterParams(filters: Filters): URLSearchParams {
   const params = new URLSearchParams()
   const defaults = DEFAULT_FILTERS
   if (filters.sex !== defaults.sex) params.set('sex', filters.sex)
@@ -46,7 +59,6 @@ export function toSearchParams({ filters, estimate }: SearchState): URLSearchPar
   if (filters.wearsHijab) params.set('hijab', '1')
   setList(params, 'sect', filters.sects, ALL_SECTS)
   if (filters.convert !== defaults.convert) params.set('convert', filters.convert)
-  if (estimate !== 'realistic') params.set('estimate', estimate)
   return params
 }
 
@@ -71,17 +83,25 @@ export function fromSearchParams(params: URLSearchParams): SearchState {
   filters.wearsHijab = params.get('hijab') === '1'
   filters.sects = list(params.get('sect'), ALL_SECTS) ?? filters.sects
   filters.convert = oneOf(params.get('convert'), CONVERTS) ?? filters.convert
-  return { filters, estimate: oneOf(params.get('estimate'), ESTIMATE_LEVELS) ?? 'realistic' }
+  const unnamed = filterParams(filters).toString() !== '' ? UNNAMED_ESTIMATE : DEFAULT_ESTIMATE
+  return { filters, estimate: oneOf(params.get('estimate'), ESTIMATE_LEVELS) ?? unnamed }
 }
 
 /** Settings that differ between two searches, with their new link value ("default" when set back). */
 export function changedSettings(before: SearchState, after: SearchState): { setting: string; value: string }[] {
-  const was = toSearchParams(before)
-  const now = toSearchParams(after)
+  const was = settingParams(before)
+  const now = settingParams(after)
   const keys = new Set([...was.keys(), ...now.keys()])
   return [...keys]
     .filter((key) => was.get(key) !== now.get(key))
     .map((key) => ({ setting: key, value: now.get(key) ?? 'default' }))
+}
+
+/** Only the settings someone changed, unlike a link, which names the estimate even when it is the default. */
+function settingParams({ filters, estimate }: SearchState): URLSearchParams {
+  const params = filterParams(filters)
+  if (estimate !== DEFAULT_ESTIMATE) params.set('estimate', estimate)
+  return params
 }
 
 /** Writes a chip selection in its canonical order, or "none" when empty; skips it when everything is selected. */

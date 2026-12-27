@@ -10,7 +10,7 @@ import {
   type TraitGroup,
 } from '../data/rarity'
 import { ADULT_AGE, AGE_MAX, AGE_MIN, HEIGHT_MAX, HEIGHT_MIN, type MaritalStatus } from '../data/population'
-import type { EstimateLevel } from '../data/estimates'
+import { DEFAULT_ESTIMATE, type EstimateLevel } from '../data/estimates'
 import { EDUCATION_LEVELS } from '../data/background'
 import { countMatching, DEFAULT_FILTERS, type Filters, type MinEducation } from './filters'
 import { countUsMen } from './usMenModel'
@@ -91,7 +91,7 @@ export const EMPTY_PROFILE: RarityProfile = {
   age: 27,
   audience: 'muslim',
   compareWith: 'all',
-  estimate: 'realistic',
+  estimate: DEFAULT_ESTIMATE,
   height: null,
   minEducation: 'any',
   income: 0,

@@ -2,7 +2,8 @@ import { US_MUSLIM_POPULATION } from './population'
 
 // How hopeful the count is. The biggest uncertainties are how many Muslims live in the US
 // (or the Bay Area) and how far survey rates could be off, so each level moves those within
-// plausible ranges. "Realistic" is what the model is calibrated and tested against.
+// plausible ranges. "Realistic" is what the model is calibrated and tested against; the page
+// opens on DEFAULT_ESTIMATE.
 
 export type EstimateLevel = 'conservative' | 'realistic' | 'generous'
 
@@ -21,6 +22,9 @@ export interface Estimate {
 
 /** Least to most hopeful. */
 export const ESTIMATE_LEVELS: EstimateLevel[] = ['conservative', 'realistic', 'generous']
+
+/** What a new visitor sees before touching the switch. */
+export const DEFAULT_ESTIMATE: EstimateLevel = 'generous'
 
 export const ESTIMATES: Record<EstimateLevel, Estimate> = {
   conservative: {

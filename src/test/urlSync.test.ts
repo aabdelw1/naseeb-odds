@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import appSource from '../App.tsx?raw'
+import { DEFAULT_ESTIMATE } from '../data/estimates'
 import { DEFAULT_FILTERS, type Filters } from '../lib/filters'
 import { searchUrl, URL_UPDATE_DELAY_MS, writeSearchUrl } from '../lib/urlSync'
 
 const search = (overrides: Partial<Filters> = {}) => ({
   filters: { ...DEFAULT_FILTERS, ...overrides },
-  estimate: 'realistic' as const,
+  estimate: DEFAULT_ESTIMATE,
 })
 
 describe('the address for a search', () => {
@@ -22,7 +23,7 @@ describe('the address for a search', () => {
   })
 
   it('keeps the reader on the Learn more page while the search is written', () => {
-    expect(searchUrl(search({ sex: 'female' }), '/', '', '#about')).toBe('/?sex=female#about')
+    expect(searchUrl(search({ sex: 'female' }), '/', '', '#about')).toBe('/?sex=female&estimate=generous#about')
     expect(searchUrl(search(), '/', '', '#about')).toBe('/#about')
   })
 })
