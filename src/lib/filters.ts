@@ -18,7 +18,7 @@ import {
   REFERENCE_INCOME,
   THRESHOLD_UPLIFT,
 } from '../data/relocation'
-import { PRACTICE_CORRELATION } from '../data/religion'
+import { PRACTICE_OVERLAP } from '../data/religion'
 import { ALL_MARITAL_STATUSES, type Filters, type Region } from './filterOptions'
 import { bayAreaCells, CELLS, incomeShare, type Cell } from './model'
 import { logit, normalCdf, sigmoid } from './stats'
@@ -101,9 +101,11 @@ export function countMatching(filters: Filters, estimate: EstimateLevel = 'reali
     if (filters.willingToRelocate) {
       share *= relocationShare(cell, filters.minIncome, filters.ownsBusiness, earningsFactor)
     }
-    const practices: number[] = []
-    if (filters.praysFiveDaily) practices.push(practice(cell.praysFiveDaily))
-    if (filters.mosqueWeekly) practices.push(practice(cell.mosqueWeekly))
+    let practising = 1
+    if (filters.praysFiveDaily) practising = practice(cell.praysFiveDaily)
+    if (filters.mosqueWeekly) {
+      practising = bothPractices(practising, practice(cell.mosqueWeekly), PRACTICE_OVERLAP.prayerAndMosque)
+    }
     // Hijab only narrows the sisters: when brothers are in the pool too, they pass through
     // untouched. Converts and born Muslims cover at different rates within the same cell, so
     // follow the convert filter.
@@ -114,21 +116,23 @@ export function countMatching(filters: Filters, estimate: EstimateLevel = 'reali
           : filters.convert === 'bornMuslim'
             ? cell.wearsHijabBornMuslim
             : cell.wearsHijab
-      practices.push(hijab === 0 ? 0 : practice(hijab))
+      practising = bothPractices(practising, hijab === 0 ? 0 : practice(hijab), PRACTICE_OVERLAP.hijab)
     }
-    if (practices.length > 0) share *= allPractices(practices)
+    share *= practising
     if (filters.convert !== 'any') share *= filters.convert === 'convert' ? cell.convert : 1 - cell.convert
     count += cell.weight * scale * share
   }
   return Math.round(count)
 }
 
-/** Probability of keeping every one of these practices, part way between independent and maximally overlapping. */
-function allPractices(chances: number[]): number {
-  return chances.reduce((both, chance) => {
-    const independent = both * chance
-    return independent + PRACTICE_CORRELATION * (Math.min(both, chance) - independent)
-  })
+/**
+ * Probability of keeping both practices, `overlap` of the way from independent (0) to as
+ * overlapping as the two rates allow (1). A `first` of 1 means nothing asked for yet, and leaves
+ * `second` as it is.
+ */
+function bothPractices(first: number, second: number, overlap: number): number {
+  const independent = first * second
+  return independent + overlap * (Math.min(first, second) - independent)
 }
 
 /**

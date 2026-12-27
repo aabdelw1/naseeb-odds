@@ -204,6 +204,10 @@ describe('religious practice', () => {
     )
   })
 
+  it('about 80% of people who pray all five go to mosque weekly', () => {
+    expect(share({ mosqueWeekly: true }, { praysFiveDaily: true })).toBeCloseTo(0.8, 2)
+  })
+
   it('praying all five and weekly mosque overlap more than chance, but never more than the rarer of the two', () => {
     for (const given of [
       {},
