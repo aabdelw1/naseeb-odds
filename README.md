@@ -141,7 +141,7 @@ The result is drawn three ways, behind a **Map / People / Bars** switch. The pag
 **Need ideas?**, a small link beside Reset, opens a row of named one-tap searches ("The aunty's list", "MSA president"), listed in [`src/lib/presets.ts`](src/lib/presets.ts). Each is an ordinary set of filters: tapping one replaces the current search, and it stays lit only while the search is exactly that preset. One that doesn't name a gender keeps whoever is being looked for. Add or rename them there; the tests check each still finds someone and survives a shared link.
 
 Filters, in three tabs. Chip groups start on **Any**; tapping chips narrows to just those, and removing them all goes back to Any.
-- **Basics:** gender, age range, ethnicity (Arab / Black / Desi / White / Other), and born in the US (immigrant / 2nd gen / 3rd gen+).
+- **Basics:** gender, age range, ethnicity (Arab / Black / Desi / White / Other), and born in the US (FOB, meaning immigrant / 2nd gen / 3rd gen+).
 - **Life:** marital status (never married / divorced, no kids / divorced with kids / widowed / married), height range, minimum education, minimum income (up to $500k), runs their own business, willing to relocate, and in shape (not obese).
 - **Deen:** prays all 5 daily, goes to mosque weekly, wears hijab (narrows the sisters and leaves the brothers alone; greyed out only when the search is for brothers), sect (Sunni / Shia / Just Muslim / Other), and convert (born Muslim / convert).
 

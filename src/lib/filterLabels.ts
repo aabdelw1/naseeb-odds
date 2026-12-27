@@ -51,7 +51,7 @@ export const SECT_LABELS: Record<Sect, string> = {
 }
 
 export const NATIVITY_LABELS: Record<Nativity, string> = {
-  immigrant: 'Immigrant',
+  immigrant: 'FOB',
   secondGen: '2nd gen',
   thirdGen: '3rd gen+',
 }
