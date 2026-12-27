@@ -927,7 +927,8 @@ body {
  * its own heading rather than in among them.
  */
 .panel-foot {
-  margin-top: 20px;
+  /* Pulls the rule up under the links: the panel's own gap is a little more than they need. */
+  margin-top: -4px;
   padding-top: 20px;
   border-top: 1px solid var(--panel-border);
 }
