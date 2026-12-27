@@ -59,11 +59,16 @@ export const MOSQUE_WEEKLY: PracticeRates = {
 }
 
 /**
- * Assumed: how strongly religious practices go together, from 0 (unrelated) to 1 (as
- * overlapping as the rates allow). Pew doesn't publish the overlap between praying all five,
+ * Assumed: how strongly religious practices go together within a cell, from 0 (unrelated) to 1
+ * (as overlapping as the rates allow). Pew doesn't publish the overlap between praying all five,
  * weekly mosque attendance and wearing hijab.
+ *
+ * Someone who prays all five is very likely to make jummah, so `prayerAndMosque` is set for about
+ * 80% of them to attend weekly at the Realistic estimate. That is close to the ceiling: with
+ * Pew's rates for each practice left alone, no value can take it past about 82%. Brothers land
+ * above 80% and sisters below, because Pew has fewer sisters attending weekly than praying.
  */
-export const PRACTICE_CORRELATION = 0.5
+export const PRACTICE_OVERLAP = { prayerAndMosque: 0.94, hijab: 0.5 }
 
 /**
  * Wearing a headcover in public, for women. Pew 2017: 38% always, 5% most of the time, 15%

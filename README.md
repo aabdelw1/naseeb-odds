@@ -60,7 +60,7 @@ Approximated:
 - how far earnings spread out within an age group (the median by age is published, the widening spread is not), and earnings for women
 - the spread of each kind of business income, the split between employees and incorporated owners inside the BLS median, and how self-employment rises with age (the rates carry no age profile, so they understate older business owners)
 - the two Pareto indexes for the top tail: the IRS ratio they start from is published, the step from AGI to earnings and the gap between wages and business income are not
-- how strongly religious practices overlap
+- how strongly religious practices overlap (`PRACTICE_OVERLAP`): about 80% of people who pray all five also go to mosque weekly, which is close to the most the published rates allow
 - who wears hijab beyond Pew's two published rates (`HIJAB_TILTS`): more likely with prayer and mosque attendance, among immigrants, among Sunni women, with age, and among converts. The tilts decide who covers; the published rates still decide how many. The generation fade applies to women born into Islam, so the overall third-generation rate is higher rather than lower, since most third-generation Muslim women are Black American converts and their daughters.
 
 Height depends on sex, ethnicity and birthplace. Improve these before quoting any result.
