@@ -1,6 +1,7 @@
 /**
- * Which dots of the opened-up figure light, and how big they are drawn. Shared by the glass on
- * the page (src/components/ZoomGlass.tsx) and the share card (src/lib/shareCard.ts).
+ * Which dots of the opened-up figure light, and how big they are drawn, for the glass
+ * (src/components/ZoomGlass.tsx). The map and the share card take their mix of brothers and
+ * sisters from here too.
  */
 
 export const POOL_ALPHA = 0.3
@@ -31,7 +32,7 @@ export function litRanks(dots: number): Int32Array {
 /**
  * A stable rank per dot, on its own seed, so "is this one a brother" is independent of where
  * the dot sits and of which dots light. Taking it from the index would band the glass into
- * stripes of one sex.
+ * stripes of one sex, and the map into regions of one.
  */
 export function sexRanks(dots: number): Float32Array {
   const ranks = new Float32Array(dots)

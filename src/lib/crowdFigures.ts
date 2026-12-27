@@ -2,9 +2,7 @@ import type { SexFilter } from './filters'
 import type { Scale } from './crowdScale'
 
 /**
- * Where each figure of the crowd stands and which of them are lit, apart from how they are
- * drawn. The page draws them as SVG and the share card as canvas, and the card has to show the
- * very crowd the person was looking at when they pressed share.
+ * Where each figure of the crowd stands and which of them are lit, apart from how they are drawn.
  *
  * The field is a superellipse rather than a disc or a rectangle: spots are generated on a
  * hex-offset grid and sorted by how far they sit from the middle, so taking the first N always

@@ -1,20 +1,23 @@
+import { buildField, PHONE_SPECKS, rgb, showSpecks } from '../components/MapDust'
+import { LAYERS } from '../components/MapView'
 import type { EstimateLevel } from '../data/estimates'
-import { crowdBox, crowdFigures, FIGURE_SIZE, isSparse, SPOTS } from './crowdFigures'
-import type { Scale, Zoom } from './crowdScale'
+import { DOTS, MAP_HEIGHT, MAP_WIDTH, STATE_PATHS } from '../data/usMap'
 import type { Filters, SexFilter } from './filterOptions'
+import { totalPopulation } from './filters'
 import { formatCount } from './format'
-import { DOT_RADIUS, LIT_RADIUS, litRanks, sexRanks } from './glassDots'
-import { filterWords, GROUP, placeName, whoWasCounted } from './searchWords'
-import { flowRows, glassGrid } from './shareCardLayout'
+import { sexRanks } from './glassDots'
+import { layoutMap, PHONE_DOTS } from './mapLayout'
+import { filterWords, whoWasCounted } from './searchWords'
+import { flowRows, mapDotRadius } from './shareCardLayout'
 
 /**
- * The result as a picture to post: the count, who was counted, the filters in words, the crowd,
+ * The result as a picture to post: the count, who was counted, the filters in words, the map,
  * and where to find the site. Drawn here in the browser, because the site is static files and
  * there is no server to draw it.
  *
  * It is the size of a phone story, and everything that matters stays out of the top and bottom
- * strips where story apps put their own buttons. The crowd is the page's People view: same
- * figures, same ones lit, same scale. See crowdScale.ts for why the picture may not flatter.
+ * strips where story apps put their own buttons. The map is the one a phone shows on the page:
+ * same dots, same scale, same dust; see mapLayout.ts.
  */
 
 export const CARD_WIDTH = 1080
@@ -25,33 +28,29 @@ const SAFE_TOP = 200
 const SAFE_BOTTOM = 230
 const MARGIN = 84
 const INNER = CARD_WIDTH - MARGIN * 2
-/** Space between the opened-up figure's dots and the frame around them. */
-const GLASS_PAD = 14
-/** Stronger than the page's, because a story is looked at a third of this size. */
-const GLASS_POOL_ALPHA = 0.65
-/** At or below this many matches, each gets a halo so it can be found at all. */
-const HALO_UP_TO = 100
+/** Wider than the text: the country's edges are ragged, so it can run nearer the card's. */
+const MAP_MOST = 1010
+/** At or below this many dots, each one glows so it can be found on a phone. */
+const GLOW_UP_TO = 100
+const NOBODY = 'Nobody left. Maybe lower those standards a little 😅'
 const FONT = "Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
 
 export interface CardSearch {
   filters: Filters
   estimate: EstimateLevel
   count: number
-  layout: Scale
   maleShare: number
 }
 
 interface Palette {
   bg: string
   panel: string
-  border: string
   text: string
   muted: string
   soft: string
   gold: string
   brother: string
   sister: string
-  dim: string
   line: string
 }
 
@@ -92,20 +91,18 @@ function readPalette(): Palette {
   return {
     bg: colour('--bg'),
     panel: colour('--panel'),
-    border: colour('--panel-border'),
     text: colour('--text'),
     muted: colour('--muted'),
     soft: colour('--soft'),
     gold: colour('--gold'),
     brother: colour('--brother'),
     sister: colour('--sister'),
-    dim: colour('--dim'),
     line: colour('--chip-line'),
   }
 }
 
 function drawCard(context: Context, search: CardSearch, palette: Palette): void {
-  const { filters, count, layout } = search
+  const { filters, count } = search
   context.fillStyle = palette.bg
   context.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT)
   context.textBaseline = 'alphabetic'
@@ -136,8 +133,8 @@ function drawCard(context: Context, search: CardSearch, palette: Palette): void 
   drawFooter(context, search, bottom, palette)
 
   const space: Box = { x: MARGIN, y: y + 34, width: INNER, height: bottom - 130 - (y + 34) }
-  if (layout.zoom) drawZoom(context, search, layout.zoom, space, palette)
-  else drawPool(context, search, space, palette)
+  // The dots are the whole country, so they have nowhere honest to put a Bay Area search.
+  if (filters.region === 'us') drawMap(context, search, space, palette)
 }
 
 function drawFooter(context: Context, { estimate }: CardSearch, bottom: number, palette: Palette): void {
@@ -151,7 +148,7 @@ function drawFooter(context: Context, { estimate }: CardSearch, bottom: number, 
 /** One pill per filter, wrapped. Returns where the next thing may start. */
 function drawFilters(context: Context, words: string[], top: number, palette: Palette): number {
   if (words.length === 0) return top
-  // A search with everything on still has to leave room for the crowd.
+  // A search with everything on still has to leave room for the map.
   let size = 34
   let rows: number[][] = []
   const measure = () => {
@@ -190,183 +187,66 @@ function drawFilters(context: Context, words: string[], top: number, palette: Pa
   return y
 }
 
-/** The whole pool with the matches lit, for a search the crowd can carry by itself. */
-function drawPool(context: Context, search: CardSearch, space: Box, palette: Palette): void {
-  const { layout, filters, maleShare, count } = search
-  if (layout.total === 0) return
+function drawMap(context: Context, search: CardSearch, space: Box, palette: Palette): void {
+  const { filters, count, estimate, maleShare } = search
+  const map = layoutMap(count, PHONE_DOTS, totalPopulation(estimate, filters.region))
   const keyHeight = 84
-  const crowd = fitCrowd(layout.total, { ...space, height: space.height - keyHeight })
-  // Centred in what is left, so a search with no filters isn't a crowd hung from the top.
-  crowd.y = space.y + (space.height - keyHeight - crowd.height) / 2
-  drawCrowd(context, layout, filters.sex, maleShare, crowd, palette)
+  const scale = Math.min(MAP_MOST / MAP_WIDTH, (space.height - keyHeight) / MAP_HEIGHT)
+  const width = MAP_WIDTH * scale
+  const height = MAP_HEIGHT * scale
+  const left = (CARD_WIDTH - width) / 2
+  // Centred in what is left, so a search with no filters isn't a map hung from the top.
+  const top = space.y + (space.height - keyHeight - height) / 2
+  const outlines = STATE_PATHS.map(([, d]) => new Path2D(d))
 
-  const y = crowd.y + crowd.height + 60
-  if (count === 0) {
-    setFont(context, 500, 36)
-    write(context, 'Nobody left. Maybe lower those standards a little 😅', MARGIN, y, palette.soft)
-    return
-  }
-  const lead = `1 figure = ${formatCount(layout.unit)} ${layout.unit === 1 ? 'person' : 'people'}`
-  drawKey(context, lead, filters.sex, layout.lit < layout.total, y, palette)
-}
-
-/**
- * The page's zoom, stood on end: the pool small at the top with one figure called out, and that
- * figure opened up under it at one dot per person. Side by side, as the page has it, would
- * leave the dots too small to see on a phone.
- */
-function drawZoom(context: Context, search: CardSearch, zoom: Zoom, space: Box, palette: Palette): void {
-  const { layout, filters, maleShare } = search
-  const poolHeight = Math.min(250, space.height * 0.3)
-  const gap = 44
-  const keyHeight = 84
-  const glassSpace = space.height - poolHeight - gap - keyHeight
-  const { columns, rows, cell } = glassGrid(zoom.dots, INNER, glassSpace)
-  const glass: Box = { x: MARGIN, y: 0, width: INNER, height: rows * cell }
-  const top = space.y + (glassSpace - glass.height) / 2
-  glass.y = top + poolHeight + gap
-
-  const crowd = fitCrowd(layout.total, { x: MARGIN, y: top, width: INNER * 0.45, height: poolHeight })
-  crowd.x = MARGIN
-  // SPOTS starts in the middle of the field, so the called-out figure is the first of them.
-  const box = crowdBox(layout.total)
-  const scale = crowd.width / box.width
-  const from = { x: crowd.x - box.minX * scale, y: crowd.y - box.minY * scale }
-
-  // From under the crowd rather than across it, as the page has the beam start beside it.
-  context.save()
-  context.beginPath()
-  context.rect(0, crowd.y + crowd.height, CARD_WIDTH, glass.y - GLASS_PAD - crowd.y - crowd.height)
-  context.rect(crowd.x + crowd.width, crowd.y, CARD_WIDTH, crowd.height)
-  context.clip()
-  context.beginPath()
-  context.moveTo(from.x, from.y)
-  context.lineTo(glass.x, glass.y - GLASS_PAD)
-  context.moveTo(from.x, from.y)
-  context.lineTo(glass.x + glass.width, glass.y - GLASS_PAD)
-  context.lineWidth = 2
-  context.strokeStyle = palette.line
-  context.stroke()
-  context.restore()
-
-  drawCrowd(context, layout, filters.sex, maleShare, crowd, palette, true)
-  const textX = crowd.x + crowd.width + 32
-  const textWidth = CARD_WIDTH - MARGIN - textX
-  const everyone = `All ${GROUP[filters.sex].full} in ${placeName(filters)}`
-  fitFont(context, everyone, 500, 32, textWidth)
-  write(context, everyone, textX, from.y - 46, palette.soft)
-  setFont(context, 400, 28)
-  write(context, `1 figure = ${formatCount(layout.unit)} people`, textX, from.y - 4, palette.muted)
-
-  drawGlass(context, zoom, filters.sex, maleShare, glass, columns, cell, palette)
-  const lead = 'One figure, opened up. 1 dot = 1 person'
-  drawKey(context, lead, filters.sex, false, glass.y + glass.height + 60, palette)
-}
-
-/** The largest box of the crowd's own shape that fits the space, centred across it. */
-function fitCrowd(total: number, space: Box): Box {
-  const { width, height } = crowdBox(total)
-  const scale = Math.min(space.width / width, space.height / height)
-  return {
-    x: space.x + (space.width - width * scale) / 2,
-    y: space.y,
-    width: width * scale,
-    height: height * scale,
-  }
-}
-
-function drawCrowd(
-  context: Context,
-  layout: Scale,
-  sex: SexFilter,
-  maleShare: number,
-  at: Box,
-  palette: Palette,
-  marked = false,
-): void {
-  const box = crowdBox(layout.total)
-  const scale = at.width / box.width
-  const size = FIGURE_SIZE * scale
-  const paths = { dim: new Path2D(), male: new Path2D(), female: new Path2D(), marked: new Path2D() }
-  crowdFigures(layout.total, layout.lit, sex, maleShare).forEach((who, index) => {
-    const [x, y] = SPOTS[index]
-    const path = marked && index === 0 ? paths.marked : paths[who]
-    addPerson(path, at.x + (x - box.minX) * scale, at.y + (y - box.minY) * scale, size)
-  })
-  context.fillStyle = palette.dim
-  context.fill(paths.dim)
-  const glow = isSparse(layout) ? size * 0.5 : 0
-  fillGlowing(context, paths.male, palette.brother, glow)
-  fillGlowing(context, paths.female, palette.sister, glow)
-  fillGlowing(context, paths.marked, palette.text, size * 0.5)
-}
-
-/** The same head and shoulders as PersonSymbol in Crowd.tsx, which is a unit square. */
-function addPerson(path: Path2D, x: number, y: number, size: number): void {
-  const at = (px: number, py: number): [number, number] => [x + px * size, y + py * size]
-  path.moveTo(...at(0.17, -0.24))
-  path.arc(...at(0, -0.24), 0.17 * size, 0, Math.PI * 2)
-  path.moveTo(...at(-0.33, 0.47))
-  path.bezierCurveTo(...at(-0.33, 0.08), ...at(-0.2, -0.01), ...at(0, -0.01))
-  path.bezierCurveTo(...at(0.2, -0.01), ...at(0.33, 0.08), ...at(0.33, 0.47))
-  path.closePath()
-}
-
-function drawGlass(
-  context: Context,
-  zoom: Zoom,
-  sex: SexFilter,
-  maleShare: number,
-  at: Box,
-  columns: number,
-  cell: number,
-  palette: Palette,
-): void {
-  const pad = GLASS_PAD
-  context.beginPath()
-  context.roundRect(at.x - pad, at.y - pad, at.width + pad * 2, at.height + pad * 2, 20)
-  context.fillStyle = 'rgba(255, 255, 255, 0.015)'
-  context.fill()
-  context.lineWidth = 2
-  context.strokeStyle = palette.border
-  context.stroke()
-
-  const ranks = litRanks(zoom.dots)
-  const sexes = sexRanks(zoom.dots)
-  const pool = new Path2D()
-  const male = new Path2D()
-  const female = new Path2D()
-  const halos = { male: new Path2D(), female: new Path2D() }
-  const left = at.x + (at.width - columns * cell) / 2
-  for (let i = 0; i < zoom.dots; i++) {
-    const x = left + ((i % columns) + 0.5) * cell
-    const y = at.y + (Math.floor(i / columns) + 0.5) * cell
-    const lit = ranks[i] < zoom.lit
-    const isMale = sex === 'any' ? sexes[i] < maleShare : sex === 'male'
-    const path = !lit ? pool : isMale ? male : female
-    const radius = (lit ? LIT_RADIUS : DOT_RADIUS) * cell
-    path.moveTo(x + radius, y)
-    path.arc(x, y, radius, 0, Math.PI * 2)
-    if (lit && zoom.lit <= HALO_UP_TO) {
-      const halo = isMale ? halos.male : halos.female
-      halo.moveTo(x + 15, y)
-      halo.arc(x, y, 15, 0, Math.PI * 2)
+  if (map.dust > 0) {
+    const canvas = document.createElement('canvas')
+    const field = buildField(canvas, Math.round(width), DOTS, outlines, PHONE_SPECKS)
+    if (field) {
+      showSpecks(field, Math.round(map.dust * PHONE_SPECKS), maleShare, rgb(palette.brother), rgb(palette.sister))
+      context.drawImage(canvas, left, top)
     }
   }
-  context.globalAlpha = GLASS_POOL_ALPHA
-  context.fillStyle = palette.dim
-  context.fill(pool)
-  // A handful in ten thousand is a few pixels on a phone. The halo and the glow help the eye
-  // find them, while the dot itself stays one person's size.
-  context.globalAlpha = 0.28
-  context.fillStyle = palette.brother
-  context.fill(halos.male)
-  context.fillStyle = palette.sister
-  context.fill(halos.female)
-  context.globalAlpha = 1
-  const glow = zoom.lit / zoom.dots < 0.04 ? 16 : 0
-  fillGlowing(context, male, palette.brother, glow)
-  fillGlowing(context, female, palette.sister, glow)
+
+  context.save()
+  context.translate(left, top)
+  context.scale(scale, scale)
+  // A little firmer than on the page, because three dots need a country to be in.
+  context.lineWidth = 1.2
+  context.strokeStyle = 'rgba(255, 255, 255, 0.16)'
+  context.fillStyle = 'rgba(255, 255, 255, 0.035)'
+  for (const path of outlines) {
+    context.fill(path)
+    context.stroke(path)
+  }
+
+  const radius = mapDotRadius(map.lit, PHONE_DOTS)
+  const glow = map.lit <= GLOW_UP_TO ? 16 : 0
+  const sexes = sexRanks(DOTS.length)
+  // In alternating layers for the same reason as on the page; see MapView.
+  for (let layer = 0; layer < LAYERS; layer++) {
+    const male = new Path2D()
+    const female = new Path2D()
+    for (let i = layer; i < map.lit; i += LAYERS) {
+      const [x, y] = DOTS[i]
+      const path = sexes[i] < maleShare ? male : female
+      path.moveTo(x + radius, y)
+      path.arc(x, y, radius, 0, Math.PI * 2)
+    }
+    fillGlowing(context, male, palette.brother, glow)
+    fillGlowing(context, female, palette.sister, glow)
+  }
+  context.restore()
+
+  const y = top + height + 56
+  if (count === 0) {
+    fitFont(context, NOBODY, 500, 36, INNER)
+    write(context, NOBODY, MARGIN, y, palette.soft)
+    return
+  }
+  // The dots follow where Muslims live, not where these matches do, so the card says so.
+  const unit = map.unit === 1 ? '= 1 person' : `≈ ${formatCount(map.unit)} people`
+  drawKey(context, `1 dot ${unit}, placed by the 2020 US Religion Census`, filters.sex, y, palette)
 }
 
 function fillGlowing(context: Context, path: Path2D, colour: string, blur: number): void {
@@ -380,19 +260,17 @@ function fillGlowing(context: Context, path: Path2D, colour: string, blur: numbe
   context.restore()
 }
 
-/** What a figure stands for, then only the colours that are actually in the picture. */
+/** What a dot stands for, then only the colours that are actually in the picture. */
 function drawKey(
   context: Context,
   lead: string,
   sex: SexFilter,
-  showDim: boolean,
   y: number,
   palette: Palette,
 ): void {
   const items: [string, string][] = []
   if (sex !== 'female') items.push([palette.brother, 'Brothers'])
   if (sex !== 'male') items.push([palette.sister, 'Sisters'])
-  if (showDim) items.push([palette.line, 'Outside your filters'])
   const dot = 9
   const beside = dot * 2 + 12
   const space = 34
