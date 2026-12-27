@@ -436,6 +436,67 @@ body {
   color: var(--muted);
 }
 
+.next-tab {
+  display: none;
+}
+
+/*
+ * Stacked layout: you scroll through a tab and it is easy to forget there are two more. Every
+ * tab looks like a button, and the end of one hands you on to the next. Beside the picture the
+ * panel has no spare height for the button, and the tabs never leave the screen.
+ */
+@media (max-width: 860px) {
+  .tabs--filters {
+    scroll-margin-top: 16px;
+  }
+
+  .tabs--filters .tab {
+    min-height: 44px;
+  }
+
+  .tabs--filters .tab:not([aria-selected='true']) {
+    border-color: var(--chip-line);
+    color: var(--text);
+  }
+
+  .tabs--filters::before {
+    border-color: var(--accent);
+    background: var(--seg-on);
+  }
+
+  .next-tab {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 16px;
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    background: rgba(124, 198, 169, 0.12);
+    color: var(--accent);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .next-tab strong,
+  .next-tab small {
+    display: block;
+  }
+
+  .next-tab strong {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .next-tab small {
+    margin-top: 2px;
+    color: var(--soft);
+    font-size: 0.82rem;
+  }
+}
+
 /* Reset on the left, the way in to the search ideas on the right. */
 .panel-links {
   display: flex;
@@ -1750,7 +1811,7 @@ body.showing-about #root {
 /* Sits on the count's line, right-aligned, so it never pushes the picture down. */
 .view-switch {
   flex: none;
-  width: calc(184px + 20 * var(--grow));
+  width: calc(124px + 14 * var(--grow));
 }
 
 .view-icon {

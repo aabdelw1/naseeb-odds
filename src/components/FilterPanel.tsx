@@ -46,6 +46,12 @@ const TABS: Option<FilterTab>[] = [
   { value: 'deen', label: 'Deen' },
 ]
 
+/** Where the button at the end of a tab leads, and what is waiting there. Deen is the last. */
+const NEXT_TAB: Partial<Record<FilterTab, { tab: FilterTab; label: string; holds: string }>> = {
+  basics: { tab: 'life', label: 'Life', holds: 'Marital status, height, income' },
+  life: { tab: 'deen', label: 'Deen', holds: 'Prayer, hijab, sect' },
+}
+
 /** Options in a given order, named from the shared table so the funnel cannot disagree. */
 function toOptions<T extends string>(labels: Record<T, string>, order: readonly T[]): Option<T>[] {
   return order.map((value) => ({ value, label: labels[value] }))
@@ -74,10 +80,20 @@ export function FilterPanel({ filters, onChange, children }: Props) {
   const [showIdeas, setShowIdeas] = useState(false)
   const update = (patch: Partial<Filters>) => onChange({ ...filters, ...patch })
   const active = countActive(filters)
+  const nextTab = NEXT_TAB[tab]
 
   const openTab = (next: FilterTab) => {
     setTab(next)
     track('tab', { tab: next })
+  }
+
+  // The button sits at the end of a tab, so go back up to the start of the one it opens.
+  const openNextTab = (next: FilterTab) => {
+    openTab(next)
+    const button = document.getElementById(`tab-${next}`)
+    button?.focus({ preventScroll: true })
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    button?.parentElement?.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' })
   }
 
   // Arrow keys move between tabs, per the ARIA tabs pattern.
@@ -99,7 +115,7 @@ export function FilterPanel({ filters, onChange, children }: Props) {
     <aside className="panel">
       {/* --slide-index tells the sliding highlight in styles.css which column to sit over. */}
       <div
-        className="tabs"
+        className="tabs tabs--filters"
         role="tablist"
         aria-label="Filters"
         onKeyDown={onTabKeyDown}
@@ -285,6 +301,29 @@ export function FilterPanel({ filters, onChange, children }: Props) {
               : 'Prayer, mosque and hijab filters only count adults.'}
         </p>
       </TabPanel>
+
+      {/* Phones only: people reach the end of a tab and forget there are others. */}
+      {nextTab && (
+        <button type="button" className="next-tab" onClick={() => openNextTab(nextTab.tab)}>
+          <span>
+            <strong>Next: {nextTab.label}</strong>
+            <small>{nextTab.holds}</small>
+          </span>
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </button>
+      )}
 
       <div className="panel-links">
         <button

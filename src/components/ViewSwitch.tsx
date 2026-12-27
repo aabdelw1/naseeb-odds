@@ -2,7 +2,8 @@ import type { CSSProperties, ReactNode } from 'react'
 
 export type ViewMode = 'map' | 'people' | 'bars'
 
-const MODES: ViewMode[] = ['map', 'people', 'bars']
+/** People is hidden while its design is rethought. It still works: add it back here to show it. */
+const MODES: ViewMode[] = ['map', 'bars']
 const LABELS: Record<ViewMode, string> = { map: 'Map', people: 'People', bars: 'Bars' }
 
 /** Shown on phones only, where the switch is a full-width bar with room for them. */
